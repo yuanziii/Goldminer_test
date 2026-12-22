@@ -6,7 +6,7 @@
 <title>夺金矿坑</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
 /* 布局：单列，比分条 → 矿坑画布（进房间、等人、结算都盖在画布上）→ 矿物分值。单一主题：黄昏井口 + 深青地层，金色是唯一的亮色 */
 :root{
@@ -184,7 +184,7 @@ let items=genLevel('封面'),floats=[],score=0,time=ROUND_TIME,count=0,anim=0;
 let hook={state:'swing',sw:0,ang:0,L:REST,item:null};
 let mySide=0,matchId=0,got=[],soloN=0;
 /* 房间 */
-let named=false,joinToken=0,joinFailed=false,peers=[];
+let named=false,joinToken=0,joinFailed=false,peers=[];let lastSeatCount=0;
 let joinedAt=0,rdy=false,go=null,goSeen=null,fin=false;
 let oppPeer=null,oppName='对手',oppScore=0,oppFin=false,oppHere=false;
 let oppT={a:0,L:REST,i:-1},oppD={a:0,L:REST};
@@ -221,92 +221,75 @@ function toLobby(){
   hook={state:'swing',sw:0,ang:0,L:REST,item:null};
   items=genLevel(code+'#等待');floats=[];
   show('vLobby');
-  if(code&&(!peerObj||(!isHost&&!(conn&&conn.open))))joinRoom();
+  if(code&&!mq)joinRoom();
   renderLobby();syncHud();send();
 }
 
-/* ---------- 房间：两台浏览器直连（WebRTC），第一个进房间的人当房主 ---------- */
-let peerObj=null,conn=null,isHost=false,remote=null,myPres=null,full=false;
+/* ---------- 房间：两边都连到公共中转服务（MQTT over WebSocket），各自广播自己的状态 ---------- */
+const BROKER='wss://broker.emqx.io:8084/mqtt';
+const myId=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+let mq=null,others=new Map(),myPres=null;
 function isSelf(p){return p.isMe}
 function rebuildPeers(){
-  peers=[];
-  if(myPres)peers.push({peer:'me',isMe:true,kind:'viewer',presence:myPres});
-  if(remote)peers.push({peer:'opp',isMe:false,kind:'viewer',presence:remote});
+  peers=[];const now=Date.now();
+  if(myPres)peers.push({peer:myId,isMe:true,presence:myPres});
+  for(const [id,o] of others){if(now-o.t<4500)peers.push({peer:id,isMe:false,presence:o.p});else others.delete(id)}
 }
 function seats(){
-  const ps=peers.slice();
-  ps.sort((x,y)=>x.presence.j-y.presence.j);
+  const ps=peers.filter(p=>typeof p.presence.j==='number');
+  ps.sort((x,y)=>(x.presence.j-y.presence.j)||(x.peer<y.peer?-1:1));
   return ps.slice(0,2);
 }
+function topic(id){return 'duojin-kengdao/v1/'+code+'/'+id}
 function send(){
   if(!named)return;
   lastSend=performance.now();dirty=false;
-  const p={n:nick,j:isHost?1:2,rdy:rdy,go:go,m:matchId,s:score,fin:fin,got:got.slice(0,64),
+  const p={n:nick,j:joinedAt,rdy:rdy,go:go,m:matchId,s:score,fin:fin,got:got.slice(0,64),
     h:[Math.round(hook.ang*1000),Math.round(hook.L),hook.item?hook.item.id:-1]};
   myPres=p;rebuildPeers();
-  try{if(conn&&conn.open)conn.send(p)}catch(e){}
+  try{if(mq&&mq.connected)mq.publish(topic(myId),JSON.stringify(p))}catch(e){}
 }
 function leaveRoom(){
   joinToken++;
-  try{if(peerObj)peerObj.destroy()}catch(e){}
-  peerObj=null;conn=null;remote=null;myPres=null;named=false;peers=[];rdy=false;go=null;full=false;joinFailed=false;
+  try{if(mq){if(mq.connected)mq.publish(topic(myId),'{"bye":true}');mq.end()}}catch(e){}
+  mq=null;others.clear();myPres=null;named=false;peers=[];rdy=false;go=null;joinFailed=false;
 }
-function roomId(){return 'duojin-kengdao-v1-'+code}
 function joinRoom(){
   if(!code)return;
   leaveRoom();
   const my=joinToken;
-  if(!window.Peer){joinFailed=true;roomChanged();return}
-  let p;
-  try{p=new Peer(roomId(),{debug:0})}catch(e){joinFailed=true;roomChanged();return}
-  peerObj=p;
-  p.on('open',()=>{if(my!==joinToken)return;isHost=true;named=true;send();roomChanged()});
-  p.on('connection',c=>{
-    if(my!==joinToken){try{c.close()}catch(e){}return}
-    if(conn){c.on('open',()=>{try{c.send({full:true})}catch(e){}setTimeout(()=>{try{c.close()}catch(e){}},400)});return}
-    attach(c,my);
-  });
-  p.on('error',e=>{
+  if(!window.mqtt){joinFailed=true;roomChanged();return}
+  joinedAt=Date.now();
+  let c;
+  try{c=mqtt.connect(BROKER,{clientId:'dj_'+myId+'_'+my,keepalive:30,reconnectPeriod:2500,connectTimeout:9000,clean:true})}
+  catch(e){joinFailed=true;roomChanged();return}
+  mq=c;
+  c.on('connect',()=>{
     if(my!==joinToken)return;
-    if(e&&e.type==='unavailable-id'){try{p.destroy()}catch(x){}asGuest(my)}
-    else if(!named){joinFailed=true;roomChanged()}
+    c.subscribe('duojin-kengdao/v1/'+code+'/+',{qos:0},err=>{
+      if(my!==joinToken)return;
+      if(err){joinFailed=true}else{named=true;joinFailed=false;send()}
+      roomChanged();
+    });
   });
-  p.on('disconnected',()=>{if(my===joinToken&&!p.destroyed){try{p.reconnect()}catch(e){}}});
-}
-function asGuest(my){
-  let p;
-  try{p=new Peer({debug:0})}catch(e){joinFailed=true;roomChanged();return}
-  peerObj=p;isHost=false;
-  p.on('open',()=>{
+  c.on('message',(t,payload)=>{
     if(my!==joinToken)return;
-    attach(p.connect(roomId(),{reliable:true}),my);
-    setTimeout(()=>{if(my===joinToken&&!(conn&&conn.open)&&!full){joinFailed=true;roomChanged()}},15000);
-  });
-  p.on('error',e=>{
-    if(my!==joinToken)return;
-    /* 房主刚好走了：过一会儿重进，自己当房主 */
-    if(e&&e.type==='peer-unavailable'){setTimeout(()=>{if(my===joinToken)joinRoom()},900)}
-    else if(!(conn&&conn.open)){joinFailed=true;roomChanged()}
-  });
-  p.on('disconnected',()=>{if(my===joinToken&&!p.destroyed){try{p.reconnect()}catch(e){}}});
-}
-function attach(c,my){
-  conn=c;
-  c.on('open',()=>{if(my!==joinToken||conn!==c)return;named=true;joinFailed=false;send();roomChanged()});
-  c.on('data',d=>{
-    if(my!==joinToken||conn!==c||!d||typeof d!=='object')return;
-    if(d.full===true){full=true;named=false;remote=null;myPres=null;rebuildPeers();roomChanged();return}
-    remote={n:typeof d.n==='string'?d.n.slice(0,12):'矿友',j:isHost?2:1,rdy:d.rdy===true,
-      go:typeof d.go==='number'?d.go:null,m:d.m,s:d.s,fin:d.fin,got:d.got,h:d.h};
+    const id=String(t).split('/').pop();
+    if(!id||id===myId)return;
+    let d;try{d=JSON.parse(payload.toString())}catch(e){return}
+    if(!d||typeof d!=='object')return;
+    if(d.bye===true)others.delete(id);
+    else{
+      if(!others.has(id)&&others.size>=8)return;
+      others.set(id,{t:Date.now(),p:{n:typeof d.n==='string'?d.n.slice(0,12):'矿友',j:typeof d.j==='number'?d.j:Date.now(),
+        rdy:d.rdy===true,go:typeof d.go==='number'?d.go:null,m:d.m,s:d.s,fin:d.fin,got:d.got,h:d.h}});
+    }
     rebuildPeers();roomChanged();
   });
-  const gone=()=>{
-    if(my!==joinToken||conn!==c)return;
-    conn=null;remote=null;rebuildPeers();roomChanged();
-    if(!isHost&&!full&&phase==='lobby')setTimeout(()=>{if(my===joinToken)joinRoom()},900);
-  };
-  c.on('close',gone);c.on('error',gone);
+  c.on('error',()=>{});
+  setTimeout(()=>{if(my===joinToken&&!named){joinFailed=true;roomChanged()}},12000);
 }
+addEventListener('pagehide',()=>{try{if(mq&&mq.connected)mq.publish(topic(myId),'{"bye":true}')}catch(e){}});
 function roomChanged(){
   if(phase==='lobby'){tryStart();if(phase==='lobby')renderLobby()}
   if(mode==='duo'&&(phase==='count'||phase==='play'||phase==='over')){readOpp();if(phase==='over')renderOver()}
@@ -354,13 +337,13 @@ function renderLobby(){
   let note='',canReady=false;
   if(joinFailed){
     add(nick+'（你）','未连接',true,false);
-    note='连不上联机服务。检查网络后点「换房间」重新进一次，也可以先单人练习。';
-  }else if(full){
+    note='连不上联机服务（broker.emqx.io）。换个网络或关掉代理后点「换房间」重新进一次，也可以先单人练习。';
+  }else if(named&&mi<0&&st.length>=2){
     add(nick+'（你）','进不去',true,false);
     note='这个房间已经有两个人了，换个房间号再进。';
   }else if(!named||mi<0){
     add(nick+'（你）','连接中',true,false);
-    note='正在连接房间…';
+    note='正在连接联机服务…';
   }else{
     for(const p of st){
       const me=isSelf(p),r=me?rdy:p.presence.rdy===true;
@@ -479,7 +462,13 @@ function update(dt,now){
     else{const s=String(Math.ceil(time));if($('time').textContent!==s)syncHud()}
   }
   /* 钩爪状态每秒同步十来次 */
-  if(named&&(phase==='count'||phase==='play')&&mode==='duo'&&now-lastSend>(dirty?0:85))send();
+  if(named){
+    const live=(phase==='count'||phase==='play')&&mode==='duo';
+    if(now-lastSend>(live?(dirty?0:85):1000)){
+      send();
+      if(peers.length!==lastSeatCount){lastSeatCount=peers.length;roomChanged()}
+    }
+  }
 }
 
 /* ---------- 绘制 ---------- */
