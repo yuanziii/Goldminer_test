@@ -145,12 +145,14 @@ button,input{font:inherit;color:inherit}
   <div><dt>神秘袋</dt><dd>50–700</dd></div>
   <div><dt>石头</dt><dd>13–20</dd></div>
 </dl>
+<p class="how" id="ver"></p>
 
 </main>
 
 <script>
 (function(){
 'use strict';
+const VER=7;
 const W=360,H=520,PY=62,REST=28,ROUND_TIME=60;
 const PIV_DUO=[115,245],PIV_SOLO=180;
 const $=id=>document.getElementById(id);
@@ -209,7 +211,7 @@ const LEVELS=3;
 const SHOP=[
   {k:'dyn',name:'炸药',desc:'拉错东西时炸掉它，钩爪马上收回。用不完可以留着',price:120},
   {k:'ice',name:'冰冻',desc:'对战时按下，对手的钩爪冻住 5 秒。用不完可以留着',price:150},
-  {k:'power',name:'大力药水',desc:'下一关收钩快 60%',price:220},
+  {k:'power',name:'大力药水',desc:'下一关拉东西的速度翻倍，大金块和石头最明显',price:220},
   {k:'gem',name:'鉴宝镜',desc:'下一关钻石和甲虫多卖 50%',price:180},
   {k:'luck',name:'幸运草',desc:'下一关神秘袋价值翻倍',price:90}
 ];
@@ -270,7 +272,7 @@ function isSelf(p){return p.isMe}
 function rebuildPeers(){
   peers=[];const now=Date.now();
   if(myPres)peers.push({peer:myId,isMe:true,presence:myPres});
-  for(const [id,o] of others){if(now-o.t<4500)peers.push({peer:id,isMe:false,presence:o.p});else others.delete(id)}
+  for(const [id,o] of others){if(now-o.t<8000)peers.push({peer:id,isMe:false,presence:o.p});else others.delete(id)}
 }
 function seats(){
   const ps=peers.filter(p=>typeof p.presence.j==='number');
@@ -281,7 +283,7 @@ function topic(id){return 'duojin-kengdao/v1/'+code+'/'+id}
 function send(){
   if(!named)return;
   lastSend=performance.now();dirty=false;
-  const p={n:nick,j:joinedAt,rdy:rdy,go:go,m:matchId,lv:level,ph:phase,fz:fzN,fr:frozen>0,s:score,fin:fin,got:got.slice(0,64),
+  const p={v:VER,n:nick,j:joinedAt,rdy:rdy,go:go,m:matchId,lv:level,ph:phase,fz:fzN,fr:frozen>0,s:score,fin:fin,got:got.slice(0,64),
     h:[Math.round(hook.ang*1000),Math.round(hook.L),hook.item?hook.item.id:-1]};
   myPres=p;rebuildPeers();
   try{if(mq&&mq.connected)mq.publish(topic(myId),JSON.stringify(p))}catch(e){}
@@ -318,7 +320,7 @@ function joinRoom(){
     if(d.bye===true)others.delete(id);
     else{
       if(!others.has(id)&&others.size>=8)return;
-      others.set(id,{t:Date.now(),p:{n:typeof d.n==='string'?d.n.slice(0,12):'矿友',j:typeof d.j==='number'?d.j:Date.now(),
+      others.set(id,{t:Date.now(),p:{v:d.v,n:typeof d.n==='string'?d.n.slice(0,12):'矿友',j:typeof d.j==='number'?d.j:Date.now(),
         rdy:d.rdy===true,go:typeof d.go==='number'?d.go:null,m:d.m,lv:d.lv,ph:d.ph,fz:d.fz,fr:d.fr,s:d.s,fin:d.fin,got:d.got,h:d.h}});
     }
     rebuildPeers();roomChanged();
@@ -337,6 +339,7 @@ function tryStart(){
   const st=seats(),mi=st.findIndex(isSelf);
   if(st.length<2||mi<0)return;
   const other=st[1-mi];
+  if(other.presence.v!==VER)return;
   if(mi===0){if(other.presence.rdy===true&&other.presence.ph==='lobby'){go=Date.now();begin(go,0,other)}}
   else{const g=other.presence.go;if(typeof g==='number'&&g!==goSeen){goSeen=g;begin(g,1,other)}}
 }
@@ -396,7 +399,7 @@ function renderShop(){
   $('nextLv').classList.toggle('on',rdy);
   $('shopNote').textContent=mode==='solo'?'按钮上的数字是价格，钱不够的买不了。':
     (!pr?'对手已经离开，准备后你可以自己打完。':
-    (rdy?'等 '+oppName+' 准备好就开下一关。':(oppRdy?oppName+' 已经准备好了。':'按钮上的数字是价格。买东西会花掉你的分数。')));
+    '你：'+(rdy?'已准备':'未准备')+' ｜ '+oppName+'：'+(oppRdy?'已准备':'未准备')+'。两个人都准备好才会一起进下一关。');
 }
 function readOpp(){
   const p=peers.find(x=>x.peer===oppPeer);
@@ -443,6 +446,10 @@ function renderLobby(){
     if(st.length<2){add('等朋友进来…','空位',false,false);note='让朋友打开同一个链接，输入房间号 '+code+'。'}
     else note=rdy?'等对方点准备，就会一起倒数开局。':'两个人都点准备后，一起倒数开局。';
     canReady=true;
+    if(st.length===2){
+      const o=st[1-mi].presence;
+      if(o.v!==VER){canReady=false;rdy=false;note='两边的页面版本不一样（你是版本 '+VER+'，对方是'+(typeof o.v==='number'?'版本 '+o.v:'旧版')+'）。版本低的一方关掉页面重新打开，再进房间。'}
+    }
   }
   $('lobbyNote').textContent=note;
   $('ready').hidden=!canReady;
@@ -547,7 +554,7 @@ function update(dt,now){
     }
     if(h.state==='out'&&(t.x<4||t.x>W-4||t.y>H-4)){h.state='back';dirty=true}
   }else{
-    h.L-=(h.item?260/h.item.w*(active.power?1.6:1):480)*dt;
+    h.L-=(h.item?260/h.item.w*(active.power?2:1):480)*dt;
     if(h.item)place(h.item,px,h.ang,h.L);
     if(h.L<=REST){
       h.L=REST;
@@ -572,7 +579,7 @@ function update(dt,now){
   /* 钩爪状态每秒同步十来次 */
   if(named){
     const live=(phase==='count'||phase==='play')&&mode==='duo';
-    if(now-lastSend>(live?(dirty?0:85):1000)){
+    if(now-lastSend>(live?(dirty?0:50):1000)){
       send();
       if(peers.length!==lastSeatCount){lastSeatCount=peers.length;roomChanged()}
     }
@@ -702,7 +709,7 @@ function draw(){
   ctx.globalAlpha=1;
   if(phase==='count'||phase==='play'){
     const tags=[];if(active.power)tags.push('大力');if(active.gem)tags.push('鉴宝');if(active.luck)tags.push('幸运');
-    if(tags.length){ctx.font='12px '+FONT;ctx.textAlign='left';ctx.fillStyle='#8fe3e0';ctx.fillText('本关生效：'+tags.join(' · '),8,H-10);ctx.textAlign='center'}
+    if(tags.length){ctx.font='15px '+FONT;ctx.textAlign='left';ctx.lineWidth=3;ctx.strokeStyle='#0c181d';ctx.strokeText('本关生效：'+tags.join(' · '),8,84);ctx.fillStyle='#8fe3e0';ctx.fillText('本关生效：'+tags.join(' · '),8,84);ctx.textAlign='center'}
   }
   if(phase==='count'){
     ctx.fillStyle='rgba(15,30,36,.45)';ctx.fillRect(0,0,W,H);
@@ -714,11 +721,24 @@ function draw(){
 }
 
 /* ---------- 启动 ---------- */
+/* 页面有新版本时自动换到新版，避免两个人用的不是同一版 */
+function checkUpdate(){
+  if(phase!=='join'&&phase!=='lobby')return;
+  try{
+    fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
+      const m=/const VER=(\d+);/.exec(t),rv=m?+m[1]:0;
+      if(rv>VER&&(phase==='join'||phase==='lobby')&&!new RegExp('[?&]v='+rv+'(&|$)').test(location.search))
+        location.replace(location.pathname+'?v='+rv);
+    }).catch(()=>{});
+  }catch(e){}
+}
 function start(saved){
   saved=saved||{};
   if(saved.nick)nick=String(saved.nick).slice(0,12);
   if(saved.code)code=cleanCode(saved.code);
   toJoin();resize();
+  $('ver').textContent='版本 '+VER+'。对战双方的版本要一样。';
+  checkUpdate();setInterval(checkUpdate,60000);
   if(window.ResizeObserver)new ResizeObserver(resize).observe(cv);else addEventListener('resize',resize);
   let last=performance.now();
   (function loop(now){
