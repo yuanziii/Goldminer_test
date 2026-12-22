@@ -89,6 +89,12 @@ button,input{font:inherit;color:inherit}
 #ice{position:absolute;left:10px;bottom:10px;border:1px solid var(--gem);border-radius:999px;padding:9px 14px;background:rgba(15,30,36,.85);color:var(--bone);font-weight:700;font-size:14px;cursor:pointer}
 #ice:disabled{opacity:.45}
 #ice[hidden]{display:none}
+.seats .rt{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.seats .kick{border:1px solid var(--rust);background:transparent;color:var(--bone);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}
+.modal{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,30,36,.88)}
+.modal[hidden]{display:none}
+.modal div{max-width:280px;display:flex;flex-direction:column;gap:16px;align-items:center;text-align:center;padding:22px 20px;border:1px solid var(--gold);border-radius:14px;background:var(--ink)}
+.modal p{margin:0;font-size:17px;font-weight:700}
 .final{white-space:pre-line;line-height:1.35;font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 </style>
 <section class="pit" aria-label="矿坑">
@@ -130,6 +136,9 @@ button,input{font:inherit;color:inherit}
       <div class="row"><button class="btn ghost" id="leaveB" type="button">换房间</button></div>
     </section>
   </div>
+  <div class="modal" id="modal" role="alertdialog" aria-labelledby="modalText" hidden>
+    <div><p id="modalText"></p><button class="btn" id="modalOk" type="button">知道了</button></div>
+  </div>
 </section>
 
 <style>
@@ -157,7 +166,7 @@ button,input{font:inherit;color:inherit}
 <script>
 (function(){
 'use strict';
-const VER=11;
+const VER=12;
 const W=360,H=520,PY=62,REST=28,ROUND_TIME=60;
 const PIV_DUO=[115,245],PIV_SOLO=180;
 const $=id=>document.getElementById(id);
@@ -335,8 +344,15 @@ function joinRoom(){
     if(my!==joinToken)return;
     c.subscribe('duojin-kengdao/v1/'+code+'/+',{qos:0},err=>{
       if(my!==joinToken)return;
-      if(err){joinFailed=true}else{named=true;joinFailed=false;send()}
-      roomChanged();
+      if(err){joinFailed=true;roomChanged();return}
+      /* 先听一会儿房间里的动静：有人正在对局就不进去 */
+      setTimeout(()=>{
+        if(my!==joinToken||named)return;
+        rebuildPeers();
+        const busy=peers.some(p=>!p.isMe&&(p.presence.ph==='count'||p.presence.ph==='play'||p.presence.ph==='shop'));
+        if(busy){toJoin();showModal('房间已被占用，请换个房间');return}
+        named=true;joinFailed=false;send();roomChanged();
+      },1600);
     });
   });
   c.on('message',(t,payload)=>{
@@ -345,6 +361,10 @@ function joinRoom(){
     if(!id||id===myId)return;
     let d;try{d=JSON.parse(payload.toString())}catch(e){return}
     if(!d||typeof d!=='object')return;
+    if(typeof d.kick==='string'){
+      if(d.kick===myId&&phase==='lobby'){const by=typeof d.by==='string'?d.by.slice(0,12):'房间里的人';toJoin();showModal('你被 '+by+' 请出了房间。')}
+      return;
+    }
     if(d.bye===true)others.delete(id);
     else{
       if(!others.has(id)&&others.size>=8)return;
@@ -357,8 +377,22 @@ function joinRoom(){
   setTimeout(()=>{if(my===joinToken&&!named){joinFailed=true;roomChanged()}},12000);
 }
 addEventListener('pagehide',()=>{try{if(mq&&mq.connected)mq.publish(topic(myId),'{"bye":true}')}catch(e){}});
+function showModal(t){$('modalText').textContent=t;$('modal').hidden=false;try{$('modalOk').focus()}catch(e){}}
+function kick(id){
+  if(phase!=='lobby'||!named||!id||id===myId)return;
+  try{if(mq&&mq.connected)mq.publish(topic(myId),JSON.stringify({kick:id,by:nick}),{qos:1})}catch(e){}
+  others.delete(id);rebuildPeers();lobbyKey='';roomChanged();
+}
+let lobbyKey='';
 function roomChanged(){
-  if(phase==='lobby'){tryStart();if(phase==='lobby')renderLobby()}
+  if(phase==='lobby'){
+    tryStart();
+    if(phase==='lobby'){
+      /* 名单没变就不重画，免得正要点的按钮被换掉 */
+      const k=JSON.stringify([joinFailed,named,rdy,seats().map(p=>[p.peer,p.presence.n,p.presence.rdy,p.presence.ph,p.presence.v])]);
+      if(k!==lobbyKey){lobbyKey=k;renderLobby()}
+    }
+  }
   if(mode==='duo'&&(phase==='count'||phase==='play'||phase==='shop'||phase==='over')){
     readOpps();
     if(phase==='over')renderOver();
@@ -474,11 +508,16 @@ function renderLobby(){
   $('lobbyTitle').textContent='房间 '+code;
   const ul=$('seats');ul.textContent='';
   const st=seats(),mi=st.findIndex(isSelf);
-  const add=(name,state,me,ok)=>{
+  const add=(name,state,me,ok,kid)=>{
     const li=document.createElement('li');if(me)li.className='me';
     const a=document.createElement('span');a.className='nm';a.textContent=name;
-    const b=document.createElement('span');b.className='st'+(ok?' ok':'');b.textContent=state;
-    li.appendChild(a);li.appendChild(b);ul.appendChild(li);
+    const rt=document.createElement('span');rt.className='rt';
+    const b=document.createElement('span');b.className='st'+(ok?' ok':'');b.textContent=state;rt.appendChild(b);
+    if(kid){
+      const kb=document.createElement('button');kb.type='button';kb.className='kick';kb.textContent='踢出';
+      kb.setAttribute('aria-label','把 '+name+' 踢出房间');kb.addEventListener('click',()=>kick(kid));rt.appendChild(kb);
+    }
+    li.appendChild(a);li.appendChild(rt);ul.appendChild(li);
   };
   let note='',canReady=false;
   if(joinFailed){
@@ -493,7 +532,7 @@ function renderLobby(){
   }else{
     for(const p of st){
       const me=isSelf(p),inLobby=me||p.presence.ph==='lobby',r=me?rdy:(inLobby&&p.presence.rdy===true);
-      add((String(p.presence.n).slice(0,12)||'矿友')+(me?'（你）':''),r?'已准备':(inLobby?'未准备':'还在上一局'),me,r);
+      add((String(p.presence.n).slice(0,12)||'矿友')+(me?'（你）':''),r?'已准备':(inLobby?'未准备':'还在看结算'),me,r,me?null:p.peer);
     }
     if(st.length<4)add('空位','最多 4 人',false,false);
     if(st.length<2)note='让朋友打开同一个链接，输入房间号 '+code+'。2 到 4 个人都能开。';
@@ -573,6 +612,7 @@ $('joinForm').addEventListener('submit',e=>{
 function soloFromForm(){nick=($('nick').value.trim().slice(0,12))||nick;saveLocal();startSolo()}
 $('soloA').addEventListener('click',soloFromForm);
 $('soloB').addEventListener('click',startSolo);
+$('modalOk').addEventListener('click',()=>{$('modal').hidden=true});
 $('boom').addEventListener('click',boom);
 $('ice').addEventListener('click',useIce);
 $('nextLv').addEventListener('click',()=>{rdy=!rdy;send();tryNext();if(phase==='shop')renderShop()});
