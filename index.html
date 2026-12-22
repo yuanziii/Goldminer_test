@@ -54,9 +54,9 @@ button,input{font:inherit;color:inherit}
 <style>
 .pit{position:relative;border-radius:14px;overflow:hidden;background:var(--pit);border:1px solid var(--line)}
 .pit canvas{display:block;width:100%;aspect-ratio:360/520;touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
-.veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,30,36,.72);overflow:auto}
+.veil{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:18px;background:rgba(15,30,36,.72);overflow:auto}
 .veil[hidden],.veil section[hidden]{display:none}
-.veil section{width:100%;max-width:300px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.veil section{margin:auto;width:100%;max-width:300px;display:flex;flex-direction:column;gap:12px;text-align:center}
 .veil h2{font-family:var(--display);font-weight:400;font-size:32px;line-height:1.1;margin:0;text-wrap:balance}
 .veil p{margin:0}
 .sub{color:var(--dim);font-size:13px}
@@ -74,9 +74,9 @@ button,input{font:inherit;color:inherit}
 .seats .st{font-size:13px;color:var(--dim);white-space:nowrap}
 .seats .st.ok{color:var(--gem)}
 .shop{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.shop li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:7px 10px;border-radius:10px;background:var(--ink);border:1px solid var(--line);text-align:left}
+.shop li{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;padding:5px 10px;border-radius:10px;background:var(--ink);border:1px solid var(--line);text-align:left}
 .shop b{font-weight:700;font-size:14px}
-.shop small{grid-column:1;color:var(--dim);font-size:12px;line-height:1.35}
+.shop small{grid-column:1;color:var(--dim);font-size:11.5px;line-height:1.3}
 .shop button{grid-column:2;grid-row:1/3;border:0;border-radius:999px;padding:7px 12px;min-width:64px;background:var(--gold);color:#2a1c02;font-weight:700;font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums}
 .shop button:disabled{background:var(--line);color:var(--dim);cursor:default}
 #boom{position:absolute;right:10px;bottom:10px;border:1px solid var(--rust);border-radius:999px;padding:9px 14px;background:rgba(15,30,36,.85);color:var(--bone);font-weight:700;font-size:14px;cursor:pointer}
@@ -135,7 +135,7 @@ button,input{font:inherit;color:inherit}
 .legend dd{margin:0;font-variant-numeric:tabular-nums}
 .how{margin:0;font-size:13px;color:var(--dim)}
 </style>
-<p class="how">钩爪摆到想要的方向时点一下屏幕（电脑按空格）。两个人抢同一张地图，被对方钩走的就没了。越重的拉得越慢。一局共 3 关，每关之间可以用赚到的钱买道具，最后比谁剩的钱多。</p>
+<p class="how">钩爪摆到想要的方向时点一下屏幕（电脑按空格）。两个人抢同一张地图，被对方钩走的就没了。对方正往回拉的东西，你的钩爪碰到就能抢过来。越重的拉得越慢。一局共 3 关，每关之间可以用赚到的钱买道具，最后比谁剩的钱多。</p>
 <dl class="legend" aria-label="矿物分值">
   <div><dt>小金块</dt><dd>50</dd></div>
   <div><dt>中金块</dt><dd>150</dd></div>
@@ -144,6 +144,7 @@ button,input{font:inherit;color:inherit}
   <div><dt>背宝石的甲虫</dt><dd>350</dd></div>
   <div><dt>神秘袋</dt><dd>50–700</dd></div>
   <div><dt>石头</dt><dd>13–20</dd></div>
+  <div><dt>炸药桶</dt><dd>炸掉周围</dd></div>
 </dl>
 <p class="how" id="ver"></p>
 
@@ -152,7 +153,7 @@ button,input{font:inherit;color:inherit}
 <script>
 (function(){
 'use strict';
-const VER=8;
+const VER=9;
 const W=360,H=520,PY=62,REST=28,ROUND_TIME=60;
 const PIV_DUO=[115,245],PIV_SOLO=180;
 const $=id=>document.getElementById(id);
@@ -169,13 +170,14 @@ const KINDS={
   big:{r:[25,28],val:500,w:5.5,minY:290},
   rock:{r:[13,20],val:0,w:4.5,minY:140},
   gem:{r:[8,8],val:600,w:1.2,minY:250},
-  bag:{r:[12,12],val:0,w:2,minY:200}
+  bag:{r:[12,12],val:0,w:2,minY:200},
+  tnt:{r:[12,12],val:0,w:1,minY:180}
 };
 function genLevel(seed,lv){
   lv=lv||1;
   const rnd=mulberry32(hash(seed));
   const items=[];
-  const plan=[['big',2+lv],['mid',4],['small',8-lv],['rock',4+lv],['gem',1+lv],['bag',1+lv]];
+  const plan=[['big',2+lv],['mid',4],['small',8-lv],['rock',4+lv],['gem',1+lv],['bag',1+lv],['tnt',lv>=2?2:1]];
   for(const [kind,n] of plan){
     const k=KINDS[kind];
     for(let i=0;i<n;i++){
@@ -204,6 +206,7 @@ function genLevel(seed,lv){
 let nick='矿工'+(10+Math.floor(Math.random()*90)),code='';
 let phase='join';            /* join | lobby | count | play | over */
 let mode='solo';             /* solo | duo */
+let blasts=[];
 let items=genLevel('封面'),floats=[],score=0,time=ROUND_TIME,count=0,anim=0;
 let hook={state:'swing',sw:0,ang:0,L:REST,item:null};
 let mySide=0,matchId=0,got=[];
@@ -213,9 +216,10 @@ const SHOP=[
   {k:'ice',name:'冰冻',desc:'对战时按下，对手的钩爪冻住 5 秒。用不完可以留着',price:150},
   {k:'power',name:'大力药水',desc:'下一关拉东西的速度翻倍，大金块和石头最明显',price:220},
   {k:'gem',name:'鉴宝镜',desc:'下一关钻石和甲虫多卖 50%',price:180},
-  {k:'luck',name:'幸运草',desc:'下一关神秘袋价值翻倍',price:90}
+  {k:'luck',name:'幸运草',desc:'下一关神秘袋价值翻倍',price:90},
+  {k:'aim',name:'瞄准尺',desc:'下一关钩爪前方画出一条引线',price:100}
 ];
-const noBuff=()=>({power:false,gem:false,luck:false});
+const noBuff=()=>({power:false,gem:false,luck:false,aim:false});
 let ice=0,fzN=0,fzSeen=0,frozen=0,oppFrozen=false;
 let level=1,dyn=0,earned=0,buffs=noBuff(),active=noBuff(),shopKey='';
 /* 房间 */
@@ -285,7 +289,7 @@ function send(){
   lastSend=performance.now();dirty=false;
   const p={v:VER,n:nick,j:joinedAt,rdy:rdy,go:go,m:matchId,lv:level,ph:phase,fz:fzN,fr:frozen>0,s:score,fin:fin,got:got.slice(0,64),
     h:[hook.state==='swing'?0:hook.state==='out'?1:2,Math.round(hook.sw*1000),Math.round(hook.ang*1000),Math.round(hook.L*10)/10,hook.item?hook.item.id:-1,
-      Math.round(hook.item?260/hook.item.w*(active.power?2:1):480)]};
+      Math.round(hook.item?260/hook.item.w*(active.power?2:1):480),hook.item?(hook.claim||1):0]};
   myPres=p;rebuildPeers();
   try{if(mq&&mq.connected)mq.publish(topic(myId),JSON.stringify(p))}catch(e){}
 }
@@ -352,7 +356,7 @@ function begin(id,side,other){
 }
 function startLevel(lv){
   level=lv;active=buffs;buffs=noBuff();
-  items=genLevel((code||'练习')+'#'+matchId+'#'+lv,lv);floats=[];got=[];fin=false;rdy=false;earned=0;frozen=0;
+  items=genLevel((code||'练习')+'#'+matchId+'#'+lv,lv);floats=[];blasts=[];got=[];fin=false;rdy=false;earned=0;frozen=0;
   oppT={st:0,sw:0,a:0,L:REST,v:480,i:-1};oppD={st:0,sw:0,a:0,L:REST,v:480};lastH=null;
   hook={state:'swing',sw:(mode==='duo'&&mySide)?1.85:0,ang:0,L:REST,item:null};
   phase='count';count=3;time=ROUND_TIME;show(null);syncHud();send();
@@ -413,11 +417,11 @@ function readOpp(){
   if(fz>fzSeen){fzSeen=fz;if(phase==='count'||phase==='play'){frozen=5;syncHud();send()}}
   oppFrozen=pr.fr===true;
   if(pr.lv!==level){oppT.i=-1;return}
-  if(Array.isArray(pr.got))for(const v of pr.got.slice(0,64)){const it=items[v|0];if(it&&!it.gone){it.gone=true}}
+  if(Array.isArray(pr.got))for(const v of pr.got.slice(0,64)){const it=items[v|0];if(it&&!it.gone){it.gone=true;if(it.kind==='tnt')blasts.push({x:it.x,y:it.y,t:0})}}
   if(Array.isArray(pr.h)){
     const st=Number(pr.h[0])|0,sw=Number(pr.h[1])/1000,a=Number(pr.h[2])/1000,L=Number(pr.h[3]),i=Number(pr.h[4])|0,v=Number(pr.h[5]);
     if(isFinite(sw)&&isFinite(a)&&isFinite(L)&&isFinite(v)){
-      oppT={st:st===1?1:st===2?2:0,sw:sw,a:Math.max(-1.6,Math.min(1.6,a)),L:Math.max(REST,Math.min(700,L)),v:Math.max(20,Math.min(1000,v)),i:items[i]?i:-1};
+      oppT={st:st===1?1:st===2?2:0,sw:sw,a:Math.max(-1.6,Math.min(1.6,a)),L:Math.max(REST,Math.min(700,L)),v:Math.max(20,Math.min(1000,v)),i:items[i]?i:-1,c:Number(pr.h[6])|0};
       /* 每条新消息只校正一次：动作变了就直接对齐，没变就轻轻拉回，避免抖动 */
       if(pr.h!==lastH){
         lastH=pr.h;
@@ -491,6 +495,13 @@ function useIce(){
   floats.push({x:oppPivot(),y:PY+40,txt:'冻住 5 秒',t:0,big:false});
   syncHud();send();
 }
+function explode(b){
+  b.gone=true;got.push(b.id);blasts.push({x:b.x,y:b.y,t:0});
+  for(const o of items){
+    if(o.gone||o===b)continue;
+    if(Math.hypot(o.x-b.x,o.y-b.y)<72){o.gone=true;got.push(o.id)}
+  }
+}
 function boom(){
   if(phase!=='play'||dyn<=0||hook.state!=='back'||!hook.item)return;
   const it=hook.item;dyn--;it.gone=true;got.push(it.id);hook.item=null;dirty=true;
@@ -544,7 +555,14 @@ function update(dt,now){
     else oppD.L=Math.max(REST,oppD.L-oppD.v*dt);
   }
   /* 抢到同一块：左边井口的人优先；已经被对方收走的也松手 */
-  if(hook.item&&(hook.item.gone||(duo&&oppT.i===hook.item.id&&mySide===1))){hook.item=null;dirty=true;if(dyn>0)syncHud()}
+  if(hook.item){
+    const hi=hook.item,c=hook.claim||0,oc=oppT.c||0;
+    const lost=duo&&oppT.i===hi.id&&(oc>c||(oc===c&&mySide===1));
+    if(hi.gone||lost){
+      if(lost&&!hi.gone)floats.push({x:hi.x,y:hi.y-18,txt:'被抢走了',t:0,big:false});
+      hook.item=null;dirty=true;if(dyn>0)syncHud();
+    }
+  }
   /* 物品位置 */
   const el=phase==='play'||phase==='over'||phase==='shop'?ROUND_TIME-time:0,span=W-48;
   for(const it of items){
@@ -562,8 +580,14 @@ function update(dt,now){
   else if(h.state==='out'){
     h.L+=340*dt;const t=tipOf(px,h.ang,h.L);
     for(const it of items){
-      if(it.gone||(duo&&oppT.i===it.id))continue;
-      if(Math.hypot(it.x-t.x,it.y-t.y)<it.r+3){h.item=it;h.state='back';dirty=true;if(dyn>0)syncHud();break}
+      if(it.gone)continue;
+      if(Math.hypot(it.x-t.x,it.y-t.y)<it.r+3){
+        if(it.kind==='tnt'){explode(it);h.state='back';send();break}
+        const stolen=duo&&oppT.i===it.id;
+        h.item=it;h.claim=stolen?(oppT.c||0)+1:1;h.state='back';dirty=true;
+        if(stolen){floats.push({x:it.x,y:it.y-18,txt:'抢到了',t:0,big:false});send()}
+        if(dyn>0)syncHud();break;
+      }
     }
     if(h.state==='out'&&(t.x<4||t.x>W-4||t.y>H-4)){h.state='back';dirty=true}
   }else{
@@ -583,6 +607,8 @@ function update(dt,now){
     }
   }
   for(const f of floats)f.t+=dt;
+  for(const b of blasts)b.t+=dt;
+  blasts=blasts.filter(b=>b.t<.5);
   floats=floats.filter(f=>f.t<1.1);
   if(phase==='play'){
     time-=dt;
@@ -655,6 +681,11 @@ function drawItem(it){
     ctx.fillRect(-r*.4,-r*1.25,r*.8,r*.5);
     ctx.strokeStyle='#4a3520';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-r*.55,-r*.72);ctx.lineTo(r*.55,-r*.72);ctx.stroke();
     ctx.fillStyle='#2a1c02';ctx.font='700 '+Math.round(r*1.2)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',0,2);
+  }else if(it.kind==='tnt'){
+    ctx.fillStyle='#0c181d';ctx.fillRect(-r*.8-1.2,-r-1.2,r*1.6+2.4,r*2+2.4);
+    ctx.fillStyle='#b8452a';ctx.fillRect(-r*.8,-r,r*1.6,r*2);
+    ctx.fillStyle='#0c181d';ctx.fillRect(-r*.8,-r*.55,r*1.6,2);ctx.fillRect(-r*.8,r*.45,r*1.6,2);
+    ctx.fillStyle='#efe6d2';ctx.font='700 '+Math.round(r*.95)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('炸',0,0);
   }else if(it.kind==='bug'){
     ctx.scale(it.face||1,1);
     const step=Math.sin(anim*14)*2;
@@ -711,7 +742,18 @@ function draw(){
     ctx.lineWidth=5;ctx.strokeStyle='#0c181d';ctx.strokeText('被冻住 '+Math.ceil(frozen)+' 秒',W/2,110);
     ctx.fillStyle='#9fe8ff';ctx.fillText('被冻住 '+Math.ceil(frozen)+' 秒',W/2,110);
   }
+  if(active.aim&&phase==='play'&&hook.state==='swing'&&frozen<=0){
+    const t=tipOf(myPivot(),hook.ang,hook.L+16),e=tipOf(myPivot(),hook.ang,700);
+    ctx.save();ctx.setLineDash([6,7]);ctx.strokeStyle='rgba(242,182,50,.75)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(t.x,t.y);ctx.lineTo(e.x,e.y);ctx.stroke();ctx.restore();
+  }
   for(const it of held)drawItem(it);
+  for(const b of blasts){
+    const k=b.t/.5;ctx.globalAlpha=Math.max(0,1-k);
+    ctx.fillStyle='#f2b632';ctx.beginPath();ctx.arc(b.x,b.y,72*Math.sqrt(k),0,6.3);ctx.fill();
+    ctx.strokeStyle='#d9623b';ctx.lineWidth=4;ctx.stroke();
+  }
+  ctx.globalAlpha=1;
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const f of floats){
     ctx.globalAlpha=Math.max(0,1-f.t/1.1);
@@ -721,7 +763,7 @@ function draw(){
   }
   ctx.globalAlpha=1;
   if(phase==='count'||phase==='play'){
-    const tags=[];if(active.power)tags.push('大力');if(active.gem)tags.push('鉴宝');if(active.luck)tags.push('幸运');
+    const tags=[];if(active.power)tags.push('大力');if(active.gem)tags.push('鉴宝');if(active.luck)tags.push('幸运');if(active.aim)tags.push('瞄准');
     if(tags.length){ctx.font='15px '+FONT;ctx.textAlign='left';ctx.lineWidth=3;ctx.strokeStyle='#0c181d';ctx.strokeText('本关生效：'+tags.join(' · '),8,84);ctx.fillStyle='#8fe3e0';ctx.fillText('本关生效：'+tags.join(' · '),8,84);ctx.textAlign='center'}
   }
   if(phase==='count'){
