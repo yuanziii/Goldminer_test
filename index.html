@@ -82,11 +82,15 @@ button,input{font:inherit;color:inherit}
 #boom{position:absolute;right:10px;bottom:10px;border:1px solid var(--rust);border-radius:999px;padding:9px 14px;background:rgba(15,30,36,.85);color:var(--bone);font-weight:700;font-size:14px;cursor:pointer}
 #boom:disabled{opacity:.45}
 #boom[hidden]{display:none}
+#ice{position:absolute;left:10px;bottom:10px;border:1px solid var(--gem);border-radius:999px;padding:9px 14px;background:rgba(15,30,36,.85);color:var(--bone);font-weight:700;font-size:14px;cursor:pointer}
+#ice:disabled{opacity:.45}
+#ice[hidden]{display:none}
 .final{font-family:var(--display);font-size:22px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 </style>
 <section class="pit" aria-label="矿坑">
   <canvas id="cv" width="720" height="1040"></canvas>
   <button id="boom" type="button" hidden>炸药 ×0</button>
+  <button id="ice" type="button" hidden>冰冻 ×0</button>
   <div class="veil" id="veil">
     <section id="vJoin">
       <h2>进房间</h2>
@@ -204,11 +208,13 @@ let mySide=0,matchId=0,got=[];
 const LEVELS=3;
 const SHOP=[
   {k:'dyn',name:'炸药',desc:'拉错东西时炸掉它，钩爪马上收回。用不完可以留着',price:120},
+  {k:'ice',name:'冰冻',desc:'对战时按下，对手的钩爪冻住 5 秒。用不完可以留着',price:150},
   {k:'power',name:'大力药水',desc:'下一关收钩快 60%',price:220},
   {k:'gem',name:'鉴宝镜',desc:'下一关钻石和甲虫多卖 50%',price:180},
   {k:'luck',name:'幸运草',desc:'下一关神秘袋价值翻倍',price:90}
 ];
 const noBuff=()=>({power:false,gem:false,luck:false});
+let ice=0,fzN=0,fzSeen=0,frozen=0,oppFrozen=false;
 let level=1,dyn=0,earned=0,buffs=noBuff(),active=noBuff(),shopKey='';
 /* 房间 */
 let named=false,joinToken=0,joinFailed=false,peers=[];let lastSeatCount=0;
@@ -238,6 +244,7 @@ function syncHud(){
   const lvTxt=inMatch?' · 第 '+level+'/'+LEVELS+' 关':'';
   $('roomLabel').textContent=code&&duo?'房间 '+code+lvTxt:(mode==='solo'&&phase!=='join'?'单人练习'+lvTxt:'双人对战 · 一局 3 关');
   const bm=$('boom');bm.hidden=!(phase==='play'&&dyn>0);bm.textContent='炸药 ×'+dyn;bm.disabled=!(hook.state==='back'&&hook.item);
+  const ib=$('ice');ib.hidden=!(phase==='play'&&mode==='duo'&&ice>0);ib.textContent='冰冻 ×'+ice;ib.disabled=!oppHere||oppFrozen;
   const s=phase==='play'||phase==='over'||phase==='shop'?Math.ceil(time):ROUND_TIME;
   $('time').textContent=phase==='count'?Math.max(1,Math.ceil(count)):s;
   $('time').classList.toggle('low',phase==='play'&&s<=10);
@@ -274,7 +281,7 @@ function topic(id){return 'duojin-kengdao/v1/'+code+'/'+id}
 function send(){
   if(!named)return;
   lastSend=performance.now();dirty=false;
-  const p={n:nick,j:joinedAt,rdy:rdy,go:go,m:matchId,lv:level,ph:phase,s:score,fin:fin,got:got.slice(0,64),
+  const p={n:nick,j:joinedAt,rdy:rdy,go:go,m:matchId,lv:level,ph:phase,fz:fzN,fr:frozen>0,s:score,fin:fin,got:got.slice(0,64),
     h:[Math.round(hook.ang*1000),Math.round(hook.L),hook.item?hook.item.id:-1]};
   myPres=p;rebuildPeers();
   try{if(mq&&mq.connected)mq.publish(topic(myId),JSON.stringify(p))}catch(e){}
@@ -312,7 +319,7 @@ function joinRoom(){
     else{
       if(!others.has(id)&&others.size>=8)return;
       others.set(id,{t:Date.now(),p:{n:typeof d.n==='string'?d.n.slice(0,12):'矿友',j:typeof d.j==='number'?d.j:Date.now(),
-        rdy:d.rdy===true,go:typeof d.go==='number'?d.go:null,m:d.m,lv:d.lv,ph:d.ph,s:d.s,fin:d.fin,got:d.got,h:d.h}});
+        rdy:d.rdy===true,go:typeof d.go==='number'?d.go:null,m:d.m,lv:d.lv,ph:d.ph,fz:d.fz,fr:d.fr,s:d.s,fin:d.fin,got:d.got,h:d.h}});
     }
     rebuildPeers();roomChanged();
   });
@@ -333,7 +340,7 @@ function tryStart(){
   if(mi===0){if(other.presence.rdy===true&&other.presence.ph==='lobby'){go=Date.now();begin(go,0,other)}}
   else{const g=other.presence.go;if(typeof g==='number'&&g!==goSeen){goSeen=g;begin(g,1,other)}}
 }
-function resetMatch(){level=1;score=0;dyn=0;earned=0;buffs=noBuff();active=noBuff()}
+function resetMatch(){ice=0;fzN=0;fzSeen=0;frozen=0;oppFrozen=false;level=1;score=0;dyn=0;earned=0;buffs=noBuff();active=noBuff()}
 function begin(id,side,other){
   mode='duo';matchId=id;mySide=side;oppPeer=other.peer;
   oppName=String(other.presence.n||'对手').slice(0,12);oppScore=0;oppFin=false;oppHere=true;
@@ -341,7 +348,7 @@ function begin(id,side,other){
 }
 function startLevel(lv){
   level=lv;active=buffs;buffs=noBuff();
-  items=genLevel((code||'练习')+'#'+matchId+'#'+lv,lv);floats=[];got=[];fin=false;rdy=false;earned=0;
+  items=genLevel((code||'练习')+'#'+matchId+'#'+lv,lv);floats=[];got=[];fin=false;rdy=false;earned=0;frozen=0;
   oppT={a:0,L:REST,i:-1};oppD={a:0,L:REST};
   hook={state:'swing',sw:(mode==='duo'&&mySide)?1.85:0,ang:0,L:REST,item:null};
   phase='count';count=3;time=ROUND_TIME;show(null);syncHud();send();
@@ -362,7 +369,7 @@ function tryNext(){
 function buy(k){
   if(phase!=='shop'||rdy)return;
   const it=SHOP.find(x=>x.k===k);if(!it||score<it.price)return;
-  if(k==='dyn'){if(dyn>=5)return;dyn++}else{if(buffs[k])return;buffs[k]=true}
+  if(k==='dyn'){if(dyn>=5)return;dyn++}else if(k==='ice'){if(ice>=3||mode!=='duo')return;ice++}else{if(buffs[k])return;buffs[k]=true}
   score-=it.price;syncHud();send();renderShop();
 }
 function renderShop(){
@@ -370,12 +377,14 @@ function renderShop(){
   $('shopLine').textContent='本关赚了 '+earned+'，你现在有 '+score+(mode==='duo'?'；'+oppName+' 有 '+oppScore:'')+'。';
   const ul=$('shopList');ul.textContent='';
   for(const it of SHOP){
+    if(it.k==='ice'&&mode!=='duo')continue;
+    const cnt=it.k==='dyn'?dyn:it.k==='ice'?ice:0,stack=it.k==='dyn'||it.k==='ice';
     const li=document.createElement('li');
-    const b=document.createElement('b');b.textContent=it.name+(it.k==='dyn'&&dyn?' ×'+dyn:'');
+    const b=document.createElement('b');b.textContent=it.name+(cnt?' ×'+cnt:'');
     const sm=document.createElement('small');sm.textContent=it.desc;
     const bt=document.createElement('button');bt.type='button';
-    const owned=it.k==='dyn'?dyn>=5:buffs[it.k];
-    bt.textContent=owned?(it.k==='dyn'?'已满':'已买'):String(it.price);
+    const owned=it.k==='dyn'?dyn>=5:it.k==='ice'?ice>=3:buffs[it.k];
+    bt.textContent=owned?(stack?'已满':'已买'):String(it.price);
     bt.disabled=owned||rdy||score<it.price;
     bt.setAttribute('aria-label','买'+it.name+'，'+it.price);
     bt.addEventListener('click',()=>buy(it.k));
@@ -391,11 +400,14 @@ function renderShop(){
 }
 function readOpp(){
   const p=peers.find(x=>x.peer===oppPeer);
-  if(!p){oppHere=false;oppT.i=-1;return}
+  if(!p){oppHere=false;oppFrozen=false;oppT.i=-1;return}
   oppHere=true;const pr=p.presence||{};
   if(typeof pr.n==='string')oppName=pr.n.slice(0,12)||'对手';
   if(pr.m!==matchId)return;
   oppScore=Math.max(0,Number(pr.s)|0);oppFin=pr.fin===true;
+  const fz=Number(pr.fz)|0;
+  if(fz>fzSeen){fzSeen=fz;if(phase==='count'||phase==='play'){frozen=5;syncHud();send()}}
+  oppFrozen=pr.fr===true;
   if(pr.lv!==level){oppT.i=-1;return}
   if(Array.isArray(pr.got))for(const v of pr.got.slice(0,64)){const it=items[v|0];if(it&&!it.gone){it.gone=true}}
   if(Array.isArray(pr.h)){
@@ -452,9 +464,15 @@ function renderOver(){
 }
 function startSolo(){mode='solo';rdy=false;matchId=Date.now();resetMatch();startLevel(1)}
 function endRound(){
-  hook.item=null;if(mode==='duo'&&mySide===0)go=null;
+  hook.item=null;frozen=0;if(mode==='duo'&&mySide===0)go=null;
   if(level<LEVELS){phase='shop';rdy=false;renderShop();show('vShop')}
   else{phase='over';fin=true;renderOver();show('vOver')}
+  syncHud();send();
+}
+function useIce(){
+  if(phase!=='play'||mode!=='duo'||ice<=0||!oppHere||oppFrozen)return;
+  ice--;fzN++;oppFrozen=true;
+  floats.push({x:oppPivot(),y:PY+40,txt:'冻住 5 秒',t:0,big:false});
   syncHud();send();
 }
 function boom(){
@@ -465,12 +483,13 @@ function boom(){
 }
 
 /* ---------- 输入 ---------- */
-function fire(){if(phase==='play'&&hook.state==='swing'){hook.state='out';dirty=true}}
+function fire(){if(phase==='play'&&frozen<=0&&hook.state==='swing'){hook.state='out';dirty=true}}
 cv.addEventListener('pointerdown',e=>{e.preventDefault();fire()});
 addEventListener('keydown',e=>{
   if(e.target&&e.target.tagName==='INPUT')return;
   if(e.code==='Space'||e.code==='ArrowDown'){if(phase==='play'){e.preventDefault();fire()}}
   if(e.code==='ArrowUp'||e.code==='KeyB'){if(phase==='play'){e.preventDefault();boom()}}
+  if(e.code==='KeyF'){if(phase==='play'){e.preventDefault();useIce()}}
 });
 $('joinForm').addEventListener('submit',e=>{
   e.preventDefault();
@@ -484,6 +503,7 @@ function soloFromForm(){nick=($('nick').value.trim().slice(0,12))||nick;saveLoca
 $('soloA').addEventListener('click',soloFromForm);
 $('soloB').addEventListener('click',startSolo);
 $('boom').addEventListener('click',boom);
+$('ice').addEventListener('click',useIce);
 $('nextLv').addEventListener('click',()=>{rdy=!rdy;send();tryNext();if(phase==='shop')renderShop()});
 $('ready').addEventListener('click',()=>{
   rdy=!rdy;
@@ -517,7 +537,8 @@ function update(dt,now){
     }else{it.x=it.x0;it.y=it.y0}
   }
   const h=hook,px=myPivot();
-  if(h.state==='swing'){h.sw+=dt;h.ang=1.25*Math.sin(h.sw*1.7)}
+  if(frozen>0&&phase==='play'){frozen-=dt;if(frozen<=0){frozen=0;dirty=true;syncHud()}}
+  else if(h.state==='swing'){h.sw+=dt;h.ang=1.25*Math.sin(h.sw*1.7)}
   else if(h.state==='out'){
     h.L+=340*dt;const t=tipOf(px,h.ang,h.L);
     for(const it of items){
@@ -626,8 +647,8 @@ function drawItem(it){
   }
   ctx.restore();
 }
-function drawRig(px,a,L,holding,label,mine){
-  const rope=mine?'#f2b632':'#efe6d2';
+function drawRig(px,a,L,holding,label,mine,iced){
+  const rope=iced?'#9fe8ff':(mine?'#f2b632':'#efe6d2');
   ctx.strokeStyle='#0c181d';ctx.lineCap='round';ctx.lineWidth=5;
   ctx.beginPath();ctx.moveTo(px-44,70);ctx.lineTo(px-28,36);ctx.lineTo(px+28,36);ctx.lineTo(px+44,70);ctx.stroke();
   ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px-36,53);ctx.lineTo(px+36,53);ctx.stroke();
@@ -662,8 +683,14 @@ function draw(){
     if(it===hook.item||(duo&&oppT.i===it.id)){held.push(it);continue}
     drawItem(it);
   }
-  if(duo)drawRig(oppPivot(),oppD.a,oppD.L,oppT.i>=0,oppName,false);
-  drawRig(myPivot(),hook.ang,hook.L,!!hook.item,duo?nick+'（你）':'',true);
+  if(duo)drawRig(oppPivot(),oppD.a,oppD.L,oppT.i>=0,oppName+(oppFrozen?' · 冻住':''),false,oppFrozen);
+  drawRig(myPivot(),hook.ang,hook.L,!!hook.item,duo?nick+'（你）':'',true,frozen>0);
+  if(frozen>0&&phase==='play'){
+    ctx.fillStyle='rgba(159,232,255,.14)';ctx.fillRect(0,0,W,H);
+    ctx.font='26px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.lineWidth=5;ctx.strokeStyle='#0c181d';ctx.strokeText('被冻住 '+Math.ceil(frozen)+' 秒',W/2,110);
+    ctx.fillStyle='#9fe8ff';ctx.fillText('被冻住 '+Math.ceil(frozen)+' 秒',W/2,110);
+  }
   for(const it of held)drawItem(it);
   ctx.textAlign='center';ctx.textBaseline='middle';
   for(const f of floats){
