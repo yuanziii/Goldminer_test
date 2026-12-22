@@ -152,7 +152,7 @@ button,input{font:inherit;color:inherit}
 <script>
 (function(){
 'use strict';
-const VER=7;
+const VER=8;
 const W=360,H=520,PY=62,REST=28,ROUND_TIME=60;
 const PIV_DUO=[115,245],PIV_SOLO=180;
 const $=id=>document.getElementById(id);
@@ -222,7 +222,7 @@ let level=1,dyn=0,earned=0,buffs=noBuff(),active=noBuff(),shopKey='';
 let named=false,joinToken=0,joinFailed=false,peers=[];let lastSeatCount=0;
 let joinedAt=0,rdy=false,go=null,goSeen=null,fin=false;
 let oppPeer=null,oppName='对手',oppScore=0,oppFin=false,oppHere=false;
-let oppT={a:0,L:REST,i:-1},oppD={a:0,L:REST};
+let oppT={st:0,sw:0,a:0,L:REST,v:480,i:-1},oppD={st:0,sw:0,a:0,L:REST,v:480},lastH=null;
 let lastSend=0,dirty=false;
 
 try{const s=JSON.parse(localStorage.getItem('duojin')||'{}');if(s.nick)nick=String(s.nick).slice(0,12);if(s.code)code=cleanCode(s.code)}catch(e){}
@@ -284,7 +284,8 @@ function send(){
   if(!named)return;
   lastSend=performance.now();dirty=false;
   const p={v:VER,n:nick,j:joinedAt,rdy:rdy,go:go,m:matchId,lv:level,ph:phase,fz:fzN,fr:frozen>0,s:score,fin:fin,got:got.slice(0,64),
-    h:[Math.round(hook.ang*1000),Math.round(hook.L),hook.item?hook.item.id:-1]};
+    h:[hook.state==='swing'?0:hook.state==='out'?1:2,Math.round(hook.sw*1000),Math.round(hook.ang*1000),Math.round(hook.L*10)/10,hook.item?hook.item.id:-1,
+      Math.round(hook.item?260/hook.item.w*(active.power?2:1):480)]};
   myPres=p;rebuildPeers();
   try{if(mq&&mq.connected)mq.publish(topic(myId),JSON.stringify(p))}catch(e){}
 }
@@ -352,7 +353,7 @@ function begin(id,side,other){
 function startLevel(lv){
   level=lv;active=buffs;buffs=noBuff();
   items=genLevel((code||'练习')+'#'+matchId+'#'+lv,lv);floats=[];got=[];fin=false;rdy=false;earned=0;frozen=0;
-  oppT={a:0,L:REST,i:-1};oppD={a:0,L:REST};
+  oppT={st:0,sw:0,a:0,L:REST,v:480,i:-1};oppD={st:0,sw:0,a:0,L:REST,v:480};lastH=null;
   hook={state:'swing',sw:(mode==='duo'&&mySide)?1.85:0,ang:0,L:REST,item:null};
   phase='count';count=3;time=ROUND_TIME;show(null);syncHud();send();
 }
@@ -414,8 +415,16 @@ function readOpp(){
   if(pr.lv!==level){oppT.i=-1;return}
   if(Array.isArray(pr.got))for(const v of pr.got.slice(0,64)){const it=items[v|0];if(it&&!it.gone){it.gone=true}}
   if(Array.isArray(pr.h)){
-    const a=Number(pr.h[0])/1000,L=Number(pr.h[1]),i=Number(pr.h[2])|0;
-    if(isFinite(a)&&isFinite(L))oppT={a:Math.max(-1.6,Math.min(1.6,a)),L:Math.max(REST,Math.min(700,L)),i:items[i]?i:-1};
+    const st=Number(pr.h[0])|0,sw=Number(pr.h[1])/1000,a=Number(pr.h[2])/1000,L=Number(pr.h[3]),i=Number(pr.h[4])|0,v=Number(pr.h[5]);
+    if(isFinite(sw)&&isFinite(a)&&isFinite(L)&&isFinite(v)){
+      oppT={st:st===1?1:st===2?2:0,sw:sw,a:Math.max(-1.6,Math.min(1.6,a)),L:Math.max(REST,Math.min(700,L)),v:Math.max(20,Math.min(1000,v)),i:items[i]?i:-1};
+      /* 每条新消息只校正一次：动作变了就直接对齐，没变就轻轻拉回，避免抖动 */
+      if(pr.h!==lastH){
+        lastH=pr.h;
+        if(oppD.st!==oppT.st)oppD={st:oppT.st,sw:oppT.sw,a:oppT.a,L:oppT.L,v:oppT.v};
+        else{oppD.v=oppT.v;if(oppT.st===0)oppD.sw+=(oppT.sw-oppD.sw)*.35;else{oppD.a=oppT.a;oppD.L+=(oppT.L-oppD.L)*.35}}
+      }
+    }
   }
 }
 function renderLobby(){
@@ -529,7 +538,11 @@ function update(dt,now){
   const duo=mode==='duo'&&phase!=='lobby'&&phase!=='join';
   if(phase==='count'){count-=dt;if(count<=0){phase='play';time=ROUND_TIME}syncHud()}
   /* 对手钩爪：朝最新同步值平滑靠拢 */
-  if(duo){const k=Math.min(1,dt*14);oppD.a+=(oppT.a-oppD.a)*k;oppD.L+=(oppT.L-oppD.L)*k}
+  if(duo&&!oppFrozen){
+    if(oppD.st===0){oppD.sw+=dt;oppD.a=1.25*Math.sin(oppD.sw*1.7);oppD.L+=(REST-oppD.L)*Math.min(1,dt*20)}
+    else if(oppD.st===1)oppD.L=Math.min(700,oppD.L+340*dt);
+    else oppD.L=Math.max(REST,oppD.L-oppD.v*dt);
+  }
   /* 抢到同一块：左边井口的人优先；已经被对方收走的也松手 */
   if(hook.item&&(hook.item.gone||(duo&&oppT.i===hook.item.id&&mySide===1))){hook.item=null;dirty=true;if(dyn>0)syncHud()}
   /* 物品位置 */
