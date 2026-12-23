@@ -198,9 +198,9 @@ button,input{font:inherit;color:inherit}
 <script>
 (function(){
 'use strict';
-const VER=17;
+const VER=18;
 const W=360,H=520,PY=62,REST=28,ROUND_TIME=60;
-const EN={"夺金矿坑": "Gold Rush Pit", "进房间": "Join a room", "昵称": "Nickname", "房间号": "Room code", "和朋友约好的字母或数字": "letters or digits you agreed on", "选一个角色": "Pick a character", "进入房间": "Enter room", "先单人练习": "Practice solo first", "单人练习": "Solo practice", "换房间": "Change room", "打几关": "Levels", "知道了": "OK", "矿工": "Miner", "矿友": "Player", "练习": "practice", "钩爪摆到想要的方向时点一下屏幕（电脑按空格）。最多 4 个人抢同一张地图，被别人钩走的就没了。别人正往回拉的东西，你的钩爪碰到就能抢过来。越重的拉得越慢。一局可以选 3、5 或 9 关，每关之间可以用赚到的钱买道具，最后比谁剩的钱多。": "Tap the screen (or press Space) when the claw points where you want. Up to 4 players share one map, and whatever someone else hooks is gone. If your claw touches something another player is reeling in, you steal it. Heavier things come up slower. A match is 3, 5 or 9 levels, with a shop between levels. Whoever has the most money at the end wins.", "小 / 中 / 大金块": "Gold: small / mid / big", "钻石": "Diamond", "背宝石的甲虫": "Beetle carrying a gem", "神秘袋": "Mystery bag", "石头": "Rock", "炸药桶": "TNT barrel", "炸掉周围": "blows up nearby", "红宝石（第 4 关起）": "Ruby (level 4+)", "宝箱（第 4 关起，很重）": "Chest (level 4+, heavy)", "骷髅（第 4 关起）": "Skull (level 4+)", "皇冠（第 6 关起）": "Crown (level 6+)", "化石（第 6 关起，极重）": "Fossil (level 6+, very heavy)", "紫水晶（第 6 关起）": "Amethyst (level 6+)", "大力士": "Strongman", "力气大，拉东西快 60%。但钩子甩得快，不好瞄。": "Strong: reels 60% faster. But the claw swings fast and is hard to aim.", "公主小妹": "Little Princess", "力气小，拉东西慢 25%。但钩子甩得慢，自带瞄准线。": "Weak: reels 25% slower. But the claw swings slowly and she has a built-in aim line.", "埃及法老": "Pharaoh", "力气和甩钩速度都普通。抓到甲虫收益 ×5。": "Average strength and swing. Beetles pay ×5.", "小偷": "Thief", "从别人钩子上抢来的东西多卖 50%。自己从地里钩的少卖 20%。": "Things stolen from another claw sell for 50% more. Things he digs up himself sell for 20% less.", "爆破工": "Blaster", "每关白送 1 个炸药；碰到炸药桶不会炸，还能当 100 块拉回来。拉东西慢 15%。": "One free dynamite each level. TNT barrels don't explode on him and reel in for 100. Reels 15% slower.", "渔夫": "Fisher", "放钩后按住不松手，钩子会穿过第一件东西去抓后面的。钩子甩得快 25%。": "Keep holding after you fire and the claw passes through the first thing to grab what is behind it. Claw swings 25% faster.", "赌徒": "Gambler", "神秘袋价值 ×3。其他东西每次按 0.5 到 1.5 倍随机卖。": "Mystery bags pay ×3. Everything else sells for a random 0.5× to 1.5×.", "{0}：{1}": "{0}: {1}", "炸药": "Dynamite", "拉错东西时炸掉它，钩爪马上收回。用不完可以留着": "Blow up what you are reeling in so the claw returns at once. Unused ones carry over", "冰冻": "Freeze", "对战时按下，其他人的钩爪全部冻住 5 秒。用不完可以留着": "Freezes everyone else's claw for 5 seconds. Unused ones carry over", "大力药水": "Strength potion", "下一关拉东西的速度翻倍，大金块和石头最明显": "Reel twice as fast next level. Best on big gold and rocks", "鉴宝镜": "Jeweller's lens", "下一关钻石、红宝石、水晶和甲虫多卖 50%": "Diamonds, rubies, amethysts and beetles sell for 50% more next level", "幸运草": "Lucky clover", "下一关神秘袋价值翻倍": "Mystery bags pay double next level", "瞄准尺": "Aim guide", "下一关钩爪前方画出一条引线": "Shows a guide line in front of your claw next level", "{0}（你）": "{0} (you)", "你": "You", "等待对手": "Waiting for players", "2–4 人对战": "2–4 players", " · 第 {0}/{1} 关": " · Level {0}/{1}", "房间 {0}": "Room {0}", "炸药 ×{0}": "Dynamite ×{0}", "冰冻 ×{0}": "Freeze ×{0}", "房间已被占用，请换个房间": "This room is in a game. Please use another room.", "房间里的人": "someone in the room", "你被 {0} 请出了房间。": "{0} removed you from the room.", "第 {0} 关结束": "Level {0} done", "本关赚了 {0}，你现在有 {1}。这次随机上架 3 样。": "You earned {0} this level and now have {1}. Three random items are on sale.", "本关赚了 {0}，你现在有 {1}。这次随机上架 3 样，大家的货和价格一样。": "You earned {0} this level and now have {1}. Three random items are on sale, the same for everyone.", "已满": "Full", "已买": "Bought", "买{0}，{1}": "Buy {0} for {1}", "已准备 · 点击取消": "Ready · tap to cancel", "准备第 {0} 关": "Ready for level {0}", "准备": "Ready", "按钮上的数字是价格，钱不够的买不了。": "The number on each button is the price.", "其他人都已经离开，准备后你可以自己打完。": "Everyone else has left. Ready up to finish on your own.", "已准备": "ready", "未准备": "not ready", "你：{0}": "You: {0}", " ｜ {0}（{1}）：{2}": " | {0} ({1}): {2}", "。所有人都准备好才会一起进下一关。": ". The next level starts when everyone is ready.", "踢出": "Kick", "把 {0} 踢出房间": "Kick {0} out of the room", "未连接": "offline", "进不去": "can't join", "连接中": "connecting", "空位": "Empty seat", "最多 4 人": "up to 4", "还在看结算": "viewing results", "连不上联机服务（broker.emqx.io）。换个网络或关掉代理后点「换房间」重新进一次，也可以先单人练习。": "Can't reach the online service (broker.emqx.io). Switch network or turn off your proxy, then tap Change room to retry. You can also practice solo.", "这个房间已经满 4 个人了，换个房间号再进。": "This room already has 4 players. Try another room code.", "正在连接联机服务…": "Connecting…", "让朋友打开同一个链接，输入房间号 {0}。2 到 4 个人都能开。": "Ask friends to open the same link and enter room code {0}. 2 to 4 players can start.", "等房间里其他人都点准备，就会一起倒数开局。": "Waiting for everyone else to ready up.", "房间里的人都点准备后，一起倒数开局。": "The countdown starts once everyone is ready.", "版本 {0}": "version {0}", "旧版": "an old version", "有人的页面版本不一样（你是版本 {0}，{1} 是{2}）。版本低的一方关掉页面重新打开，再进房间。": "Page versions differ (you have version {0}, {1} has {2}). Whoever is behind should close and reopen the page, then rejoin.", "房主": "the host", " 这一局打 {0} 关，由 {1} 决定。": " This match is {0} levels, chosen by {1}.", "并列第一": "Tied for first", "你赢了": "You win", "你是第 {0} 名": "You placed #{0}", "还有人差一点点没打完，钱数可能再变。": "Someone is still finishing; totals may change.", "{0} 关打完，按剩下的钱排名。": "{0} levels done. Ranked by money left.", "再来一局": "Play again", "练习结束": "Practice over", "{0} 关打完，剩 {1}": "{0} levels done, {1} left", "回房间就能和朋友对战。": "Go back to the room to play with friends.", "进房间就能和朋友对战。": "Join a room to play with friends.", "再练一局": "Practice again", "回房间": "Back to room", "冻住": "Frozen", "轰": "Boom", "先填一个房间号，比如 8888": "Enter a room code first, e.g. 8888", "被抢走了": "Stolen!", "穿过": "Through", "抢到了": "Got it!", "炸": "TNT", "·冻": "·ice", " · 冻住": " · frozen", "被冻住 {0} 秒": "Frozen {0}s", "大力": "Strength", "鉴宝": "Lens", "幸运": "Lucky", "瞄准": "Aim", "本关生效：{0}": "Active: {0}", "第 {0} 关": "Level {0}", "第 {0} 关 · 金色的钩爪是你": "Level {0} · the gold claw is you", "版本 {0}。一起玩的人版本要一样。": "Version {0}. Everyone playing together needs the same version.", "喊话": "Taunt", "退出练习": "Quit practice", "你的钩子也太准了": "Wow, such great aim", "就这？": "Is that all?", "谢谢你的金子": "Thanks for the gold", "石头好吃吗": "Enjoying your rocks?", "慢慢拉，不急": "Take your time", "手滑了吧": "Butterfingers!", "这块是我的": "That one's mine", "承让承让": "Too easy"};
+const EN={"夺金矿坑": "Gold Rush Pit", "进房间": "Join a room", "昵称": "Nickname", "房间号": "Room code", "和朋友约好的字母或数字": "letters or digits you agreed on", "选一个角色": "Pick a character", "进入房间": "Enter room", "先单人练习": "Practice solo first", "单人练习": "Solo practice", "换房间": "Change room", "打几关": "Levels", "知道了": "OK", "矿工": "Miner", "矿友": "Player", "练习": "practice", "钩爪摆到想要的方向时点一下屏幕（电脑按空格）。最多 4 个人抢同一张地图，被别人钩走的就没了。别人正往回拉的东西，你的钩爪碰到就能抢过来。越重的拉得越慢。一局可以选 3、5 或 9 关，每关之间可以用赚到的钱买道具，最后比谁剩的钱多。": "Tap the screen (or press Space) when the claw points where you want. Up to 4 players share one map, and whatever someone else hooks is gone. If your claw touches something another player is reeling in, you steal it. Heavier things come up slower. A match is 3, 5 or 9 levels, with a shop between levels. Whoever has the most money at the end wins.", "小 / 中 / 大金块": "Gold: small / mid / big", "钻石": "Diamond", "背宝石的甲虫": "Beetle carrying a gem", "神秘袋": "Mystery bag", "石头": "Rock", "炸药桶": "TNT barrel", "炸掉周围": "blows up nearby", "红宝石（第 4 关起）": "Ruby (level 4+)", "宝箱（第 4 关起，很重）": "Chest (level 4+, heavy)", "骷髅（第 4 关起）": "Skull (level 4+)", "皇冠（第 6 关起）": "Crown (level 6+)", "化石（第 6 关起，极重）": "Fossil (level 6+, very heavy)", "紫水晶（第 6 关起）": "Amethyst (level 6+)", "大力士": "Strongman", "力气大，拉东西快 60%。但钩子甩得快，不好瞄。": "Strong: reels 60% faster. But the claw swings fast and is hard to aim.", "公主小妹": "Little Princess", "力气小，拉东西慢 25%。但钩子甩得慢，自带瞄准线。": "Weak: reels 25% slower. But the claw swings slowly and she has a built-in aim line.", "埃及法老": "Pharaoh", "力气和甩钩速度都普通。抓到甲虫收益 ×5。": "Average strength and swing. Beetles pay ×5.", "小偷": "Thief", "从别人钩子上抢来的东西多卖 50%。自己从地里钩的少卖 20%。": "Things stolen from another claw sell for 50% more. Things he digs up himself sell for 20% less.", "爆破工": "Blaster", "每关白送 1 个炸药；碰到炸药桶不会炸，还能当 100 块拉回来。拉东西慢 15%。": "One free dynamite each level. TNT barrels don't explode on him and reel in for 100. Reels 15% slower.", "渔夫": "Fisher", "放钩后按住不松手，钩子会穿过第一件东西去抓后面的。钩子甩得快 25%。": "Keep holding after you fire and the claw passes through the first thing to grab what is behind it. Claw swings 25% faster.", "赌徒": "Gambler", "神秘袋价值 ×3。其他东西每次按 0.5 到 1.5 倍随机卖。": "Mystery bags pay ×3. Everything else sells for a random 0.5× to 1.5×.", "{0}：{1}": "{0}: {1}", "炸药": "Dynamite", "拉错东西时炸掉它，钩爪马上收回。用不完可以留着": "Blow up what you are reeling in so the claw returns at once. Unused ones carry over", "冰冻": "Freeze", "对战时按下，其他人的钩爪全部冻住 3 秒。每局只能买一个": "Freezes everyone else's claw for 3 seconds. One per match", "大力药水": "Strength potion", "下一关拉东西的速度翻倍，大金块和石头最明显": "Reel twice as fast next level. Best on big gold and rocks", "鉴宝镜": "Jeweller's lens", "下一关钻石、红宝石、水晶和甲虫多卖 50%": "Diamonds, rubies, amethysts and beetles sell for 50% more next level", "幸运草": "Lucky clover", "下一关神秘袋价值翻倍": "Mystery bags pay double next level", "瞄准尺": "Aim guide", "下一关钩爪前方画出一条引线": "Shows a guide line in front of your claw next level", "{0}（你）": "{0} (you)", "你": "You", "等待对手": "Waiting for players", "2–4 人对战": "2–4 players", " · 第 {0}/{1} 关": " · Level {0}/{1}", "房间 {0}": "Room {0}", "炸药 ×{0}": "Dynamite ×{0}", "冰冻 ×{0}": "Freeze ×{0}", "房间已被占用，请换个房间": "This room is in a game. Please use another room.", "房间里的人": "someone in the room", "你被 {0} 请出了房间。": "{0} removed you from the room.", "第 {0} 关结束": "Level {0} done", "本关赚了 {0}，你现在有 {1}。这次随机上架 3 样。": "You earned {0} this level and now have {1}. Three random items are on sale.", "本关赚了 {0}，你现在有 {1}。这次随机上架 3 样，大家的货和价格一样。": "You earned {0} this level and now have {1}. Three random items are on sale, the same for everyone.", "已满": "Full", "已买": "Bought", "买{0}，{1}": "Buy {0} for {1}", "已准备 · 点击取消": "Ready · tap to cancel", "准备第 {0} 关": "Ready for level {0}", "准备": "Ready", "按钮上的数字是价格，钱不够的买不了。": "The number on each button is the price.", "其他人都已经离开，准备后你可以自己打完。": "Everyone else has left. Ready up to finish on your own.", "已准备": "ready", "未准备": "not ready", "你：{0}": "You: {0}", " ｜ {0}（{1}）：{2}": " | {0} ({1}): {2}", "。所有人都准备好才会一起进下一关。": ". The next level starts when everyone is ready.", "踢出": "Kick", "把 {0} 踢出房间": "Kick {0} out of the room", "未连接": "offline", "进不去": "can't join", "连接中": "connecting", "空位": "Empty seat", "最多 4 人": "up to 4", "还在看结算": "viewing results", "连不上联机服务（broker.emqx.io）。换个网络或关掉代理后点「换房间」重新进一次，也可以先单人练习。": "Can't reach the online service (broker.emqx.io). Switch network or turn off your proxy, then tap Change room to retry. You can also practice solo.", "这个房间已经满 4 个人了，换个房间号再进。": "This room already has 4 players. Try another room code.", "正在连接联机服务…": "Connecting…", "让朋友打开同一个链接，输入房间号 {0}。2 到 4 个人都能开。": "Ask friends to open the same link and enter room code {0}. 2 to 4 players can start.", "等房间里其他人都点准备，就会一起倒数开局。": "Waiting for everyone else to ready up.", "房间里的人都点准备后，一起倒数开局。": "The countdown starts once everyone is ready.", "版本 {0}": "version {0}", "旧版": "an old version", "有人的页面版本不一样（你是版本 {0}，{1} 是{2}）。版本低的一方关掉页面重新打开，再进房间。": "Page versions differ (you have version {0}, {1} has {2}). Whoever is behind should close and reopen the page, then rejoin.", "房主": "the host", " 这一局打 {0} 关，由 {1} 决定。": " This match is {0} levels, chosen by {1}.", "并列第一": "Tied for first", "你赢了": "You win", "你是第 {0} 名": "You placed #{0}", "还有人差一点点没打完，钱数可能再变。": "Someone is still finishing; totals may change.", "{0} 关打完，按剩下的钱排名。": "{0} levels done. Ranked by money left.", "再来一局": "Play again", "练习结束": "Practice over", "{0} 关打完，剩 {1}": "{0} levels done, {1} left", "回房间就能和朋友对战。": "Go back to the room to play with friends.", "进房间就能和朋友对战。": "Join a room to play with friends.", "再练一局": "Practice again", "回房间": "Back to room", "冻住": "Frozen", "轰": "Boom", "先填一个房间号，比如 8888": "Enter a room code first, e.g. 8888", "被抢走了": "Stolen!", "穿过": "Through", "抢到了": "Got it!", "炸": "TNT", "·冻": "·ice", " · 冻住": " · frozen", "被冻住 {0} 秒": "Frozen {0}s", "大力": "Strength", "鉴宝": "Lens", "幸运": "Lucky", "瞄准": "Aim", "本关生效：{0}": "Active: {0}", "第 {0} 关": "Level {0}", "第 {0} 关 · 金色的钩爪是你": "Level {0} · the gold claw is you", "版本 {0}。一起玩的人版本要一样。": "Version {0}. Everyone playing together needs the same version.", "喊话": "Taunt", "观战中": "Spectating", "观战中 · 选手们在商店": "Spectating · players are in the shop", "退出观战": "Stop watching", "对局结束": "Match over", "对局已结束，进房间就能参加下一局。": "The match is over. Enter the room to join the next one.", "这个房间正在对局，你先观战，结束后可以加入下一局。": "A match is in progress in this room. You are watching for now and can join the next one when it ends.", "已回到对局。": "You are back in the match.", "退出练习": "Quit practice", "你的钩子也太准了": "Wow, such great aim", "就这？": "Is that all?", "谢谢你的金子": "Thanks for the gold", "石头好吃吗": "Enjoying your rocks?", "慢慢拉，不急": "Take your time", "手滑了吧": "Butterfingers!", "这块是我的": "That one's mine", "承让承让": "Too easy"};
 const TAUNTS=["你的钩子也太准了", "就这？", "谢谢你的金子", "石头好吃吗", "慢慢拉，不急", "手滑了吧", "这块是我的", "承让承让"];
 let lang='zh';
 try{const sv=JSON.parse(localStorage.getItem('duojin')||'{}').lang;lang=sv==='en'||sv==='zh'?sv:(/^zh/i.test(navigator.language||'zh')?'zh':'en')}catch(e){}
@@ -292,7 +292,7 @@ for(const k of Object.keys(SPR)){const im=new Image();im.src='img/'+k+'.png';spr
 let myChar='pharaoh';
 const SHOP=[
   {k:'dyn',name:'炸药',desc:'拉错东西时炸掉它，钩爪马上收回。用不完可以留着',price:120},
-  {k:'ice',name:'冰冻',desc:'对战时按下，其他人的钩爪全部冻住 5 秒。用不完可以留着',price:150},
+  {k:'ice',name:'冰冻',desc:'对战时按下，其他人的钩爪全部冻住 3 秒。每局只能买一个',price:150},
   {k:'power',name:'大力药水',desc:'下一关拉东西的速度翻倍，大金块和石头最明显',price:220},
   {k:'gem',name:'鉴宝镜',desc:'下一关钻石、红宝石、水晶和甲虫多卖 50%',price:180},
   {k:'luck',name:'幸运草',desc:'下一关神秘袋价值翻倍',price:90},
@@ -306,7 +306,7 @@ function makeOffer(){
   offer=pool.slice(0,3).map(it=>({k:it.k,name:it.name,desc:it.desc,price:Math.round(it.price*(.8+rnd()*.4)/10)*10}));
 }
 const noBuff=()=>({power:false,gem:false,luck:false,aim:false});
-let ice=0,fzN=0,frozen=0;
+let ice=0,iceBought=false,fzN=0,frozen=0,spectating=false,lastSave=0;
 let level=1,dyn=0,earned=0,buffs=noBuff(),active=noBuff(),shopKey='';
 /* 房间 */
 let named=false,joinToken=0,joinFailed=false,peers=[];let lastSeatCount=0;
@@ -328,7 +328,7 @@ function show(which){
 function setT(id,t){const e=$(id);t=String(t);if(e.textContent!==t)e.textContent=t}
 let hudKey='';
 function syncHud(){
-  setT('meName',L('{0}（你）',nick));setT('meScore',score);
+  setT('meName',spectating?L('观战中'):L('{0}（你）',nick));setT('meScore',spectating?'–':score);
   const duo=mode==='duo'||phase==='lobby';
   const rows=mode==='duo'?opps.map(o=>[o.name,String(o.score)]):[[L(phase==='lobby'?'等待对手':'单人练习'),'–']];
   const key=JSON.stringify(rows);
@@ -344,21 +344,21 @@ function syncHud(){
   const inMatch=phase==='count'||phase==='play'||phase==='shop'||phase==='over';
   const lvTxt=inMatch?L(' · 第 {0}/{1} 关',level,levels):'';
   setT('roomLabel',code&&duo?L('房间 {0}',code)+lvTxt:(mode==='solo'&&phase!=='join'?L('单人练习')+lvTxt:L('2–4 人对战')));
-  const bm=$('boom');bm.hidden=!(phase==='play'&&dyn>0);setT('boom',L('炸药 ×{0}',dyn));bm.disabled=frozen>0||!(hook.state==='back'&&hook.item);
-  const ib=$('ice');ib.hidden=!(phase==='play'&&mode==='duo'&&ice>0);setT('ice',L('冰冻 ×{0}',ice));
+  const bm=$('boom');bm.hidden=!(phase==='play'&&dyn>0&&!spectating);setT('boom',L('炸药 ×{0}',dyn));bm.disabled=frozen>0||!(hook.state==='back'&&hook.item);
+  const ib=$('ice');ib.hidden=!(phase==='play'&&mode==='duo'&&ice>0&&!spectating);setT('ice',L('冰冻 ×{0}',ice));
   ib.disabled=frozen>0||!opps.some(o=>o.here&&o.inMatch&&!o.frozen);
-  $('quit').hidden=!(mode==='solo'&&(phase==='play'||phase==='count'));$('quitShop').hidden=mode!=='solo';
-  const tb=$('tauntBtn'),canT=mode==='duo'&&(phase==='play'||phase==='count');tb.hidden=!canT;if(!canT)$('taunts').hidden=true;
+  $('quit').hidden=!((mode==='solo'&&(phase==='play'||phase==='count'))||(spectating&&(phase==='play'||phase==='shop')));setT('quit',L(spectating?'退出观战':'退出练习'));$('quitShop').hidden=mode!=='solo';
+  const tb=$('tauntBtn'),canT=mode==='duo'&&!spectating&&(phase==='play'||phase==='count');tb.hidden=!canT;if(!canT)$('taunts').hidden=true;
   const s=phase==='play'||phase==='over'||phase==='shop'?Math.ceil(time):ROUND_TIME;
   setT('time',phase==='count'?Math.max(1,Math.ceil(count)):s);
   $('time').classList.toggle('low',phase==='play'&&s<=10);
 }
 function toJoin(){
-  leaveRoom();phase='join';mode='solo';score=0;opps=[];time=ROUND_TIME;
+  leaveRoom();spectating=false;phase='join';mode='solo';score=0;opps=[];time=ROUND_TIME;
   $('nick').value=nick;$('code').value=code;show('vJoin');syncHud();
 }
 function toLobby(){
-  phase='lobby';mode='solo';rdy=false;fin=false;score=0;opps=[];time=ROUND_TIME;
+  spectating=false;phase='lobby';mode='solo';rdy=false;fin=false;score=0;opps=[];time=ROUND_TIME;
   hook={state:'swing',sw:0,ang:0,L:REST,item:null};
   items=genLevel(code+'#等待');floats=[];
   show('vLobby');
@@ -368,7 +368,14 @@ function toLobby(){
 
 /* ---------- 房间：两边都连到公共中转服务（MQTT over WebSocket），各自广播自己的状态 ---------- */
 const BROKER='wss://broker.emqx.io:8084/mqtt';
-const myId=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+/* 身份存在本机，刷新或掉线重进还是同一个人 */
+let myId='';
+try{myId=localStorage.getItem('duojin_id')||''}catch(e){}
+if(!/^[a-z0-9]{8,20}$/.test(myId)){myId=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);try{localStorage.setItem('duojin_id',myId)}catch(e){}}
+function saveMatch(){
+  if(mode!=='duo'||spectating)return;
+  try{localStorage.setItem('duojin_m',JSON.stringify({m:matchId,lv:level,score:score,dyn:dyn,ice:ice,iceBought:iceBought,buffs:buffs,active:active,got:got,earned:earned,fzN:fzN,tqN:tqN}))}catch(e){}
+}
 let mq=null,others=new Map(),myPres=null;
 function isSelf(p){return p.isMe}
 function rebuildPeers(){
@@ -385,7 +392,8 @@ function topic(id){return 'duojin-kengdao/v1/'+code+'/'+id}
 function send(){
   if(!named)return;
   lastSend=performance.now();dirty=false;
-  const p={v:VER,n:nick,ch:myChar,nl:myLevels,j:joinedAt,rdy:rdy,go:go,ro:roster,m:matchId,lv:level,ph:phase,tq:[myTqI,tqN],fz:fzN,fr:frozen>0,s:score,fin:fin,got:got.slice(0,64),
+  if(lastSend-lastSave>1500){lastSave=lastSend;saveMatch()}
+  const p={v:VER,n:nick,ch:myChar,nl:myLevels,ml:levels,sp:spectating,tl:phase==='play'?Math.round(time*10)/10:ROUND_TIME,j:spectating?null:joinedAt,rdy:rdy,go:go,ro:roster,m:matchId,lv:level,ph:phase,tq:[myTqI,tqN],fz:fzN,fr:frozen>0,s:score,fin:fin,got:got.slice(0,64),
     h:[hook.state==='swing'?0:hook.state==='out'?1:2,Math.round(hook.sw*1000),Math.round(hook.ang*1000),Math.round(hook.L*10)/10,hook.item?hook.item.id:-1,
       Math.round(hook.item?260/hook.item.w*(active.power?2:1)*chOf(myChar).pull:480),hook.item?(hook.claim||1):0]};
   myPres=p;rebuildPeers();
@@ -403,7 +411,7 @@ function joinRoom(){
   if(!window.mqtt){joinFailed=true;roomChanged();return}
   joinedAt=Date.now();
   let c;
-  try{c=mqtt.connect(BROKER,{clientId:'dj_'+myId+'_'+my,keepalive:30,reconnectPeriod:2500,connectTimeout:9000,clean:true})}
+  try{c=mqtt.connect(BROKER,{clientId:'dj_'+myId+'_'+my+'_'+Math.random().toString(36).slice(2,6),keepalive:30,reconnectPeriod:2500,connectTimeout:9000,clean:true})}
   catch(e){joinFailed=true;roomChanged();return}
   mq=c;
   c.on('connect',()=>{
@@ -415,9 +423,16 @@ function joinRoom(){
       setTimeout(()=>{
         if(my!==joinToken||named)return;
         rebuildPeers();
-        const busy=peers.some(p=>!p.isMe&&(p.presence.ph==='count'||p.presence.ph==='play'||p.presence.ph==='shop'));
-        if(busy){toJoin();showModal(L('房间已被占用，请换个房间'));return}
-        named=true;joinFailed=false;send();roomChanged();
+        named=true;joinFailed=false;
+        /* 房间里正在对局：名单里有我就接着打，没有就观战 */
+        const playing=peers.filter(p=>!p.isMe&&!p.presence.sp&&(p.presence.ph==='count'||p.presence.ph==='play'||p.presence.ph==='shop')&&Array.isArray(p.presence.ro)&&typeof p.presence.m==='number');
+        if(playing.length&&phase==='lobby'){
+          const ref=playing.reduce((x,y)=>((y.presence.lv|0)>(x.presence.lv|0)?y:x)).presence,mine=ref.ro.indexOf(myId)>=0;
+          enterMatch(ref,mine);
+          showModal(L(mine?'已回到对局。':'这个房间正在对局，你先观战，结束后可以加入下一局。'));
+          return;
+        }
+        send();roomChanged();
       },1600);
     });
   });
@@ -434,7 +449,7 @@ function joinRoom(){
     if(d.bye===true)others.delete(id);
     else{
       if(!others.has(id)&&others.size>=8)return;
-      others.set(id,{t:Date.now(),p:{v:d.v,nl:d.nl,ch:CHARS[d.ch]?d.ch:'pharaoh',n:typeof d.n==='string'?d.n.slice(0,12):L('矿友'),j:typeof d.j==='number'?d.j:Date.now(),
+      others.set(id,{t:Date.now(),p:{v:d.v,nl:d.nl,ch:CHARS[d.ch]?d.ch:'pharaoh',n:typeof d.n==='string'?d.n.slice(0,12):L('矿友'),j:typeof d.j==='number'?d.j:null,ml:d.ml,sp:d.sp===true,tl:typeof d.tl==='number'?d.tl:null,
         rdy:d.rdy===true,go:typeof d.go==='number'?d.go:null,ro:Array.isArray(d.ro)?d.ro.slice(0,4).map(String):null,m:d.m,lv:d.lv,ph:d.ph,tq:d.tq,fz:d.fz,fr:d.fr,s:d.s,fin:d.fin,got:d.got,h:d.h}});
     }
     rebuildPeers();roomChanged();
@@ -461,8 +476,9 @@ function roomChanged(){
   }
   if(mode==='duo'&&(phase==='count'||phase==='play'||phase==='shop'||phase==='over')){
     readOpps();
+    if(spectating)followMatch();
     if(phase==='over')renderOver();
-    if(phase==='shop'){
+    if(phase==='shop'&&!spectating){
       tryNext();
       if(phase==='shop'){const k=opps.map(o=>[o.here,o.inMatch,o.score,o.rdy,o.ph].join()).join('|');if(k!==shopKey){shopKey=k;renderShop()}}
     }
@@ -482,16 +498,56 @@ function tryStart(){
     if(typeof g==='number'&&g!==goSeen&&hp.m===g&&Array.isArray(hp.ro)&&hp.ro.indexOf(myId)>=0){goSeen=g;begin(g,hp.ro,hp.nl)}
   }
 }
-function resetMatch(){tqN=0;myBubble=null;ice=0;fzN=0;frozen=0;level=1;score=0;dyn=0;earned=0;buffs=noBuff();active=noBuff()}
-function begin(id,ro,nl){
-  levels=[3,5,9].indexOf(nl)>=0?nl:3;
-  mode='duo';matchId=id;roster=ro.slice(0,4);nPlayers=roster.length;mySide=Math.max(0,roster.indexOf(myId));
+/* 中途进入一局：asPlayer 是掉线回来的选手，否则是观战 */
+function enterMatch(pr,asPlayer){
+  levels=[3,5,9].indexOf(pr.ml)>=0?pr.ml:3;
+  mode='duo';matchId=pr.m;roster=pr.ro.slice(0,4);nPlayers=roster.length;spectating=!asPlayer;mySide=asPlayer?roster.indexOf(myId):-1;
   opps=[];
   roster.forEach((pid,side)=>{
     if(pid===myId)return;
     const p=peers.find(x=>x.peer===pid);
     opps.push({peer:pid,side:side,name:p?String(p.presence.n||L('矿友')).slice(0,12):L('矿友'),ch:p?p.presence.ch:'pharaoh',score:0,fin:false,here:!!p,inMatch:false,
-      frozen:false,rdy:false,fz:0,tq:0,bubble:null,lv:1,ph:'count',T:newT(),D:newD(),lastH:null});
+      frozen:false,rdy:false,fz:p?(Number(p.presence.fz)|0):0,tq:p&&Array.isArray(p.presence.tq)?(p.presence.tq[1]|0):0,bubble:null,lv:1,ph:'count',tl:null,T:newT(),D:newD(),lastH:null});
+  });
+  resetMatch();
+  let sv=null;
+  if(asPlayer){try{sv=JSON.parse(localStorage.getItem('duojin_m')||'null')}catch(e){}if(!sv||sv.m!==matchId)sv=null}
+  if(sv){score=Math.max(0,sv.score|0);dyn=Math.max(0,Math.min(5,sv.dyn|0));ice=sv.ice?1:0;iceBought=!!sv.iceBought;fzN=sv.fzN|0;tqN=sv.tqN|0}
+  syncLevel(pr,sv);
+}
+function syncLevel(pr,sv){
+  const lv=Math.max(1,Math.min(levels,pr.lv|0));
+  level=lv;items=genLevel(code+'#'+matchId+'#'+lv,lv);floats=[];blasts=[];got=[];fin=false;rdy=false;earned=0;frozen=0;active=noBuff();buffs=noBuff();
+  if(sv&&sv.lv===lv){
+    if(Array.isArray(sv.got))for(const v of sv.got.slice(0,64)){const it=items[v|0];if(it&&!it.gone){it.gone=true;got.push(it.id)}}
+    earned=sv.earned|0;if(sv.active)active=Object.assign(noBuff(),sv.active);if(sv.buffs)buffs=Object.assign(noBuff(),sv.buffs);
+  }else if(sv&&sv.lv===lv-1&&sv.buffs)active=Object.assign(noBuff(),sv.buffs);
+  for(const o of opps){o.T=newT();o.D=newD();o.lastH=null}
+  holdMap=new Map();hook={state:'swing',sw:0,ang:0,L:REST,item:null};
+  if(pr.ph==='shop'){phase='shop';if(spectating)show(null);else{makeOffer();renderShop();show('vShop')}}
+  else{phase='play';time=typeof pr.tl==='number'?Math.max(1,Math.min(ROUND_TIME,pr.tl)):ROUND_TIME/2;show(null)}
+  readOpps();syncHud();lastSave=0;send();
+}
+/* 观战的人跟着场上进度走 */
+function followMatch(){
+  const playing=opps.filter(o=>o.here&&o.inMatch&&(o.ph==='count'||o.ph==='play'||o.ph==='shop'));
+  if(!playing.length){if(phase!=='over'){phase='over';renderOver();show('vOver')}return}
+  if(phase==='over')return;
+  const top=playing.reduce((x,y)=>((y.lv|0)>(x.lv|0)?y:x));
+  if((top.lv|0)!==level){syncLevel({lv:top.lv,ph:top.ph,tl:top.tl},null);return}
+  if(top.ph==='shop')phase='shop';
+  else{phase='play';if(typeof top.tl==='number')time=Math.max(0,Math.min(ROUND_TIME,top.tl))}
+}
+function resetMatch(){tqN=0;myBubble=null;ice=0;iceBought=false;fzN=0;frozen=0;level=1;score=0;dyn=0;earned=0;buffs=noBuff();active=noBuff()}
+function begin(id,ro,nl){
+  levels=[3,5,9].indexOf(nl)>=0?nl:3;
+  spectating=false;mode='duo';matchId=id;roster=ro.slice(0,4);nPlayers=roster.length;mySide=Math.max(0,roster.indexOf(myId));
+  opps=[];
+  roster.forEach((pid,side)=>{
+    if(pid===myId)return;
+    const p=peers.find(x=>x.peer===pid);
+    opps.push({peer:pid,side:side,name:p?String(p.presence.n||L('矿友')).slice(0,12):L('矿友'),ch:p?p.presence.ch:'pharaoh',score:0,fin:false,here:!!p,inMatch:false,
+      frozen:false,rdy:false,fz:0,tq:0,bubble:null,lv:1,ph:'count',tl:null,T:newT(),D:newD(),lastH:null});
   });
   resetMatch();startLevel(1);
 }
@@ -502,7 +558,7 @@ function startLevel(lv){
   for(const o of opps){o.T=newT();o.D=newD();o.D.sw=o.side*.9;o.lastH=null}
   holdMap=new Map();
   hook={state:'swing',sw:mode==='duo'?mySide*.9:0,ang:0,L:REST,item:null};
-  phase='count';count=3;time=ROUND_TIME;show(null);syncHud();send();
+  phase='count';count=3;time=ROUND_TIME;show(null);syncHud();lastSave=0;send();
 }
 /* 商店里：还在场的人全部准备好，最左边井口的人发令；其他人看到有人进了下一关就跟上 */
 function tryNext(){
@@ -517,20 +573,20 @@ function tryNext(){
 function buy(k){
   if(phase!=='shop'||rdy)return;
   const it=offer.find(x=>x.k===k);if(!it||score<it.price)return;
-  if(k==='dyn'){if(dyn>=5)return;dyn++}else if(k==='ice'){if(ice>=3||mode!=='duo')return;ice++}else{if(buffs[k])return;buffs[k]=true}
-  score-=it.price;syncHud();send();renderShop();
+  if(k==='dyn'){if(dyn>=5)return;dyn++}else if(k==='ice'){if(iceBought||mode!=='duo')return;ice=1;iceBought=true}else{if(buffs[k])return;buffs[k]=true}
+  score-=it.price;syncHud();lastSave=0;send();renderShop();
 }
 function renderShop(){
   $('shopTitle').textContent=L('第 {0} 关结束',level);
   $('shopLine').textContent=L(mode==='duo'?'本关赚了 {0}，你现在有 {1}。这次随机上架 3 样，大家的货和价格一样。':'本关赚了 {0}，你现在有 {1}。这次随机上架 3 样。',earned,score);
   const ul=$('shopList');ul.textContent='';
   for(const it of offer){
-    const cnt=it.k==='dyn'?dyn:it.k==='ice'?ice:0,stack=it.k==='dyn'||it.k==='ice';
+    const cnt=it.k==='dyn'?dyn:it.k==='ice'?ice:0,stack=it.k==='dyn';
     const li=document.createElement('li');
     const b=document.createElement('b');b.textContent=L(it.name)+(cnt?' ×'+cnt:'');
     const sm=document.createElement('small');sm.textContent=L(it.desc);
     const bt=document.createElement('button');bt.type='button';
-    const owned=it.k==='dyn'?dyn>=5:it.k==='ice'?ice>=3:buffs[it.k];
+    const owned=it.k==='dyn'?dyn>=5:it.k==='ice'?iceBought:buffs[it.k];
     bt.textContent=owned?L(stack?'已满':'已买'):String(it.price);
     bt.disabled=owned||rdy||score<it.price;
     bt.setAttribute('aria-label',L('买{0}，{1}',L(it.name),it.price));
@@ -553,10 +609,10 @@ function readOpps(){
     if(CHARS[pr.ch])o.ch=pr.ch;
     o.inMatch=pr.m===matchId;
     if(!o.inMatch){o.frozen=false;o.rdy=false;o.T.i=-1;continue}
-    o.score=Math.max(0,Number(pr.s)|0);o.fin=pr.fin===true;o.rdy=pr.rdy===true;o.ph=pr.ph;o.lv=pr.lv;
+    o.score=Math.max(0,Number(pr.s)|0);o.fin=pr.fin===true;o.rdy=pr.rdy===true;o.ph=pr.ph;o.lv=pr.lv;o.tl=pr.tl;
     if(Array.isArray(pr.tq)&&(pr.tq[1]|0)>o.tq){o.tq=pr.tq[1]|0;const ti=pr.tq[0]|0;if(TAUNTS[ti])o.bubble={i:ti,t:3}}
     const fz=Number(pr.fz)|0;
-    if(fz>o.fz){o.fz=fz;if(phase==='count'||phase==='play'){frozen=5;send()}}
+    if(fz>o.fz){o.fz=fz;if(!spectating&&(phase==='count'||phase==='play')){frozen=3;send()}}
     o.frozen=pr.fr===true;
     if(pr.lv!==level){o.T.i=-1;continue}
     if(Array.isArray(pr.got))for(const v of pr.got.slice(0,64)){const it=items[v|0];if(it&&!it.gone){it.gone=true;if(it.kind==='tnt')blasts.push({x:it.x,y:it.y,t:0})}}
@@ -622,14 +678,14 @@ function renderLobby(){
 }
 function renderOver(){
   if(mode==='duo'){
-    const all=[{name:L('{0}（你）',nick),score:score,me:true}].concat(opps.map(o=>({name:o.name,score:o.score,me:false})));
+    const all=(spectating?[]:[{name:L('{0}（你）',nick),score:score,me:true}]).concat(opps.map(o=>({name:o.name,score:o.score,me:false})));
     all.sort((x,y)=>y.score-x.score);
     const rank=1+all.filter(x=>x.score>score).length,tied=all.filter(x=>x.score===score).length>1;
-    $('overTitle').textContent=rank===1?L(tied?'并列第一':'你赢了'):L('你是第 {0} 名',rank);
+    $('overTitle').textContent=spectating?L('对局结束'):(rank===1?L(tied?'并列第一':'你赢了'):L('你是第 {0} 名',rank));
     $('overLine').textContent=all.map((x,i)=>(1+all.filter(y=>y.score>x.score).length)+'. '+x.name+'  '+x.score).join('\n');
     const waiting=opps.some(o=>o.here&&o.inMatch&&!o.fin);
-    $('overNote').textContent=waiting?L('还有人差一点点没打完，钱数可能再变。'):L('{0} 关打完，按剩下的钱排名。',levels);
-    $('again').textContent=L('再来一局');$('leaveB').textContent=L('换房间');
+    $('overNote').textContent=spectating?L('对局已结束，进房间就能参加下一局。'):(waiting?L('还有人差一点点没打完，钱数可能再变。'):L('{0} 关打完，按剩下的钱排名。',levels));
+    $('again').textContent=L(spectating?'进房间':'再来一局');$('leaveB').textContent=L('换房间');
   }else{
     $('overTitle').textContent=L('练习结束');
     $('overLine').textContent=L('{0} 关打完，剩 {1}',levels,score);
@@ -637,18 +693,18 @@ function renderOver(){
     $('again').textContent=L('再练一局');$('leaveB').textContent=L(code?'回房间':'进房间');
   }
 }
-function startSolo(){levels=myLevels;mode='solo';rdy=false;opps=[];roster=[];nPlayers=1;mySide=0;matchId=Date.now();resetMatch();startLevel(1)}
+function startSolo(){spectating=false;levels=myLevels;mode='solo';rdy=false;opps=[];roster=[];nPlayers=1;mySide=0;matchId=Date.now();resetMatch();startLevel(1)}
 function endRound(){
   hook.item=null;frozen=0;if(mode==='duo'&&mySide===0)go=null;
   if(level<levels){phase='shop';rdy=false;makeOffer();renderShop();show('vShop')}
   else{phase='over';fin=true;renderOver();show('vOver')}
-  syncHud();send();
+  syncHud();lastSave=0;send();
 }
 function useIce(){
-  if(phase!=='play'||mode!=='duo'||ice<=0||frozen>0)return;
+  if(spectating||phase!=='play'||mode!=='duo'||ice<=0||frozen>0)return;
   const tg=opps.filter(o=>o.here&&o.inMatch&&!o.frozen);
   if(!tg.length)return;
-  ice--;fzN++;
+  ice--;fzN++;lastSave=0;
   for(const o of tg){o.frozen=true;floats.push({x:pivotOf(o.side),y:PY+40,txt:L('冻住'),t:0,big:false})}
   syncHud();send();
 }
@@ -660,14 +716,14 @@ function explode(b){
   }
 }
 function boom(){
-  if(phase!=='play'||frozen>0||dyn<=0||hook.state!=='back'||!hook.item)return;
+  if(spectating||phase!=='play'||frozen>0||dyn<=0||hook.state!=='back'||!hook.item)return;
   const it=hook.item;dyn--;it.gone=true;got.push(it.id);hook.item=null;dirty=true;
   floats.push({x:it.x,y:it.y,txt:L('轰'),t:0,big:true});
   syncHud();send();
 }
 
 /* ---------- 输入 ---------- */
-function fire(){if(phase==='play'&&frozen<=0&&hook.state==='swing'){hook.state='out';dirty=true}}
+function fire(){if(!spectating&&phase==='play'&&frozen<=0&&hook.state==='swing'){hook.state='out';dirty=true}}
 let pressing=false;
 cv.addEventListener('pointerdown',e=>{e.preventDefault();pressing=true;fire()});
 for(const ev of['pointerup','pointercancel','pointerleave'])cv.addEventListener(ev,()=>{pressing=false});
@@ -690,7 +746,7 @@ function soloFromForm(){nick=($('nick').value.trim().slice(0,12))||nick;saveLoca
 $('soloA').addEventListener('click',soloFromForm);
 $('soloB').addEventListener('click',startSolo);
 for(const b of $('lvRow').querySelectorAll('.seg'))b.addEventListener('click',()=>{myLevels=+b.dataset.n;saveLocal();send();renderLobby()});
-function quitSolo(){if(mode!=='solo')return;if(code&&mq)toLobby();else toJoin()}
+function quitSolo(){if(spectating){toJoin();return}if(mode!=='solo')return;if(code&&mq)toLobby();else toJoin()}
 $('quit').addEventListener('click',quitSolo);$('quitShop').addEventListener('click',quitSolo);
 $('tauntBtn').addEventListener('click',()=>{$('taunts').hidden=!$('taunts').hidden});
 $('langBtn').addEventListener('click',()=>{lang=lang==='en'?'zh':'en';saveLocal();applyLang()});
@@ -748,7 +804,8 @@ function update(dt,now){
     }else{it.x=it.x0;it.y=it.y0}
   }
   const h=hook,px=myPivot();
-  if(frozen>0&&phase==='play'){frozen-=dt;if(frozen<=0){frozen=0;dirty=true;syncHud()}}
+  if(spectating){}
+  else if(frozen>0&&phase==='play'){frozen-=dt;if(frozen<=0){frozen=0;dirty=true;syncHud()}}
   else if(h.state==='swing'){h.sw+=dt*chOf(myChar).swing;h.ang=1.25*Math.sin(h.sw*1.7)}
   else if(h.state==='out'){
     h.L+=340*dt;const t=tipOf(px,h.ang,h.L);
@@ -793,12 +850,15 @@ function update(dt,now){
   floats=floats.filter(f=>f.t<1.1);
   if(phase==='play'){
     time-=dt;
-    if(time<=0){time=0;endRound()}
+    if(spectating){time=Math.max(0,time);const s=String(Math.ceil(time));if($('time').textContent!==s)syncHud()}
+    else if(time<=0){time=0;endRound()}
+    /* 值钱的东西都挖完了，不用等时间走完 */
+    else if(!items.some(it=>!it.gone&&it.val>0))endRound();
     else{const s=String(Math.ceil(time));if($('time').textContent!==s)syncHud()}
   }
   /* 钩爪状态每秒同步十来次 */
   if(named){
-    const live=(phase==='count'||phase==='play')&&mode==='duo';
+    const live=(phase==='count'||phase==='play')&&mode==='duo'&&!spectating;
     if(now-lastSend>(live?(dirty?0:50):1000)){
       send();
       if(peers.length!==lastSeatCount){lastSeatCount=peers.length;roomChanged()}
@@ -1086,14 +1146,18 @@ function draw(){
     drawRig(pivotOf(o.side),o.D.a,o.D.L,o.T.i>=0,(many?o.name.slice(0,5):o.name)+(o.frozen?L(many?'·冻':' · 冻住'):''),false,o.frozen,rk,o.ch);
   }
   ctx.globalAlpha=1;
-  drawRig(myPivot(),hook.ang,hook.L,!!hook.item,duo?(many?L('你'):L('{0}（你）',nick)):'',true,frozen>0,rk,myChar);
+  if(!spectating)drawRig(myPivot(),hook.ang,hook.L,!!hook.item,duo?(many?L('你'):L('{0}（你）',nick)):'',true,frozen>0,rk,myChar);
+  else if(duo){
+    const tx=L(phase==='shop'?'观战中 · 选手们在商店':'观战中');
+    ctx.font='15px '+FONT;ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#0c181d';ctx.strokeText(tx,8,H-14);ctx.fillStyle='#8fe3e0';ctx.fillText(tx,8,H-14);ctx.textAlign='center';
+  }
   if(frozen>0&&phase==='play'){
     ctx.fillStyle='rgba(159,232,255,.14)';ctx.fillRect(0,0,W,H);
     ctx.font='26px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.lineWidth=5;ctx.strokeStyle='#0c181d';ctx.strokeText(L('被冻住 {0} 秒',Math.ceil(frozen)),W/2,110);
     ctx.fillStyle='#9fe8ff';ctx.fillText(L('被冻住 {0} 秒',Math.ceil(frozen)),W/2,110);
   }
-  if((active.aim||chOf(myChar).aim)&&phase==='play'&&hook.state==='swing'&&frozen<=0){
+  if(!spectating&&(active.aim||chOf(myChar).aim)&&phase==='play'&&hook.state==='swing'&&frozen<=0){
     const t=tipOf(myPivot(),hook.ang,hook.L+16),e=tipOf(myPivot(),hook.ang,700);
     ctx.save();ctx.setLineDash([6,7]);ctx.strokeStyle='rgba(242,182,50,.75)';ctx.lineWidth=1.5;
     ctx.beginPath();ctx.moveTo(t.x,t.y);ctx.lineTo(e.x,e.y);ctx.stroke();ctx.restore();
