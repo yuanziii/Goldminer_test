@@ -95,6 +95,10 @@ button,input{font:inherit;color:inherit}
 .modal[hidden]{display:none}
 .modal div{max-width:280px;display:flex;flex-direction:column;gap:16px;align-items:center;text-align:center;padding:22px 20px;border:1px solid var(--gold);border-radius:14px;background:var(--ink)}
 .modal p{margin:0;font-size:17px;font-weight:700}
+.chars{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.char{display:flex;flex-direction:column;align-items:center;padding:2px 2px 6px;border-radius:10px;background:var(--ink);border:1px solid var(--line);color:var(--bone);font-size:12.5px;cursor:pointer}
+.char canvas{width:52px;height:52px;display:block}
+.char[aria-checked="true"]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
 .final{white-space:pre-line;line-height:1.35;font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 </style>
 <section class="pit" aria-label="矿坑">
@@ -107,6 +111,8 @@ button,input{font:inherit;color:inherit}
       <form id="joinForm" style="display:flex;flex-direction:column;gap:12px">
         <label for="nick">昵称<input id="nick" maxlength="12" autocomplete="off" enterkeyhint="next"></label>
         <label for="code">房间号<input id="code" maxlength="8" autocomplete="off" autocapitalize="none" placeholder="和朋友约好的字母或数字" enterkeyhint="go"></label>
+        <div class="chars" id="chars" role="radiogroup" aria-label="选一个角色"></div>
+        <p class="sub" id="charDesc" style="margin:-4px 0 0;text-align:left"></p>
         <button class="btn" type="submit">进入房间</button>
       </form>
       <button class="btn ghost" id="soloA" type="button">先单人练习</button>
@@ -166,7 +172,7 @@ button,input{font:inherit;color:inherit}
 <script>
 (function(){
 'use strict';
-const VER=12;
+const VER=13;
 const W=360,H=520,PY=62,REST=28,ROUND_TIME=60;
 const PIV_DUO=[115,245],PIV_SOLO=180;
 const $=id=>document.getElementById(id);
@@ -226,6 +232,13 @@ let mySide=0,matchId=0,got=[],nPlayers=1,roster=[],opps=[],holdMap=new Map();
 const newT=()=>({st:0,sw:0,a:0,L:REST,v:480,i:-1,c:0}),newD=()=>({st:0,sw:0,a:0,L:REST,v:480});
 const PIVS={1:[180],2:[115,245],3:[66,180,294],4:[50,137,223,310]},RIGK={1:1,2:1,3:.8,4:.62};
 const LEVELS=3;
+const CHARS={
+  strong:{name:'大力士',desc:'力气大，拉东西快 60%。但钩子甩得快，不好瞄。',pull:1.6,swing:1.5,aim:false,bug:1},
+  princess:{name:'公主小妹',desc:'力气小，拉东西慢 25%。但钩子甩得慢，自带瞄准线。',pull:.75,swing:.65,aim:true,bug:1},
+  pharaoh:{name:'埃及法老',desc:'力气和甩钩速度都普通。抓到甲虫收益 ×5。',pull:1,swing:1,aim:false,bug:5}
+};
+const chOf=k=>CHARS[k]||CHARS.pharaoh;
+let myChar='pharaoh';
 const SHOP=[
   {k:'dyn',name:'炸药',desc:'拉错东西时炸掉它，钩爪马上收回。用不完可以留着',price:120},
   {k:'ice',name:'冰冻',desc:'对战时按下，其他人的钩爪全部冻住 5 秒。用不完可以留着',price:150},
@@ -249,9 +262,9 @@ let named=false,joinToken=0,joinFailed=false,peers=[];let lastSeatCount=0;
 let joinedAt=0,rdy=false,go=null,goSeen=null,fin=false;
 let lastSend=0,dirty=false;
 
-try{const s=JSON.parse(localStorage.getItem('duojin')||'{}');if(s.nick)nick=String(s.nick).slice(0,12);if(s.code)code=cleanCode(s.code)}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('duojin')||'{}');if(s.nick)nick=String(s.nick).slice(0,12);if(s.code)code=cleanCode(s.code);if(CHARS[s.ch])myChar=s.ch}catch(e){}
 function cleanCode(v){return String(v).toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,8)}
-function saveLocal(){try{localStorage.setItem('duojin',JSON.stringify({nick,code}))}catch(e){}}
+function saveLocal(){try{localStorage.setItem('duojin',JSON.stringify({nick,code,ch:myChar}))}catch(e){}}
 function pivotOf(side){return mode==='duo'&&PIVS[nPlayers]?PIVS[nPlayers][side]:PIV_SOLO}
 function myPivot(){return pivotOf(mySide)}
 function rigK(){return mode==='duo'&&RIGK[nPlayers]?RIGK[nPlayers]:1}
@@ -280,9 +293,9 @@ function syncHud(){
   const inMatch=phase==='count'||phase==='play'||phase==='shop'||phase==='over';
   const lvTxt=inMatch?' · 第 '+level+'/'+LEVELS+' 关':'';
   setT('roomLabel',code&&duo?'房间 '+code+lvTxt:(mode==='solo'&&phase!=='join'?'单人练习'+lvTxt:'2–4 人对战 · 一局 3 关'));
-  const bm=$('boom');bm.hidden=!(phase==='play'&&dyn>0);setT('boom','炸药 ×'+dyn);bm.disabled=!(hook.state==='back'&&hook.item);
+  const bm=$('boom');bm.hidden=!(phase==='play'&&dyn>0);setT('boom','炸药 ×'+dyn);bm.disabled=frozen>0||!(hook.state==='back'&&hook.item);
   const ib=$('ice');ib.hidden=!(phase==='play'&&mode==='duo'&&ice>0);setT('ice','冰冻 ×'+ice);
-  ib.disabled=!opps.some(o=>o.here&&o.inMatch&&!o.frozen);
+  ib.disabled=frozen>0||!opps.some(o=>o.here&&o.inMatch&&!o.frozen);
   const s=phase==='play'||phase==='over'||phase==='shop'?Math.ceil(time):ROUND_TIME;
   setT('time',phase==='count'?Math.max(1,Math.ceil(count)):s);
   $('time').classList.toggle('low',phase==='play'&&s<=10);
@@ -319,9 +332,9 @@ function topic(id){return 'duojin-kengdao/v1/'+code+'/'+id}
 function send(){
   if(!named)return;
   lastSend=performance.now();dirty=false;
-  const p={v:VER,n:nick,j:joinedAt,rdy:rdy,go:go,ro:roster,m:matchId,lv:level,ph:phase,fz:fzN,fr:frozen>0,s:score,fin:fin,got:got.slice(0,64),
+  const p={v:VER,n:nick,ch:myChar,j:joinedAt,rdy:rdy,go:go,ro:roster,m:matchId,lv:level,ph:phase,fz:fzN,fr:frozen>0,s:score,fin:fin,got:got.slice(0,64),
     h:[hook.state==='swing'?0:hook.state==='out'?1:2,Math.round(hook.sw*1000),Math.round(hook.ang*1000),Math.round(hook.L*10)/10,hook.item?hook.item.id:-1,
-      Math.round(hook.item?260/hook.item.w*(active.power?2:1):480),hook.item?(hook.claim||1):0]};
+      Math.round(hook.item?260/hook.item.w*(active.power?2:1)*chOf(myChar).pull:480),hook.item?(hook.claim||1):0]};
   myPres=p;rebuildPeers();
   try{if(mq&&mq.connected)mq.publish(topic(myId),JSON.stringify(p))}catch(e){}
 }
@@ -368,7 +381,7 @@ function joinRoom(){
     if(d.bye===true)others.delete(id);
     else{
       if(!others.has(id)&&others.size>=8)return;
-      others.set(id,{t:Date.now(),p:{v:d.v,n:typeof d.n==='string'?d.n.slice(0,12):'矿友',j:typeof d.j==='number'?d.j:Date.now(),
+      others.set(id,{t:Date.now(),p:{v:d.v,ch:CHARS[d.ch]?d.ch:'pharaoh',n:typeof d.n==='string'?d.n.slice(0,12):'矿友',j:typeof d.j==='number'?d.j:Date.now(),
         rdy:d.rdy===true,go:typeof d.go==='number'?d.go:null,ro:Array.isArray(d.ro)?d.ro.slice(0,4).map(String):null,m:d.m,lv:d.lv,ph:d.ph,fz:d.fz,fr:d.fr,s:d.s,fin:d.fin,got:d.got,h:d.h}});
     }
     rebuildPeers();roomChanged();
@@ -423,7 +436,7 @@ function begin(id,ro){
   roster.forEach((pid,side)=>{
     if(pid===myId)return;
     const p=peers.find(x=>x.peer===pid);
-    opps.push({peer:pid,side:side,name:p?String(p.presence.n||'矿友').slice(0,12):'矿友',score:0,fin:false,here:!!p,inMatch:false,
+    opps.push({peer:pid,side:side,name:p?String(p.presence.n||'矿友').slice(0,12):'矿友',ch:p?p.presence.ch:'pharaoh',score:0,fin:false,here:!!p,inMatch:false,
       frozen:false,rdy:false,fz:0,lv:1,ph:'count',T:newT(),D:newD(),lastH:null});
   });
   resetMatch();startLevel(1);
@@ -482,6 +495,7 @@ function readOpps(){
     if(!p){o.here=false;o.inMatch=false;o.frozen=false;o.rdy=false;o.T.i=-1;continue}
     o.here=true;const pr=p.presence||{};
     if(typeof pr.n==='string')o.name=pr.n.slice(0,12)||'矿友';
+    if(CHARS[pr.ch])o.ch=pr.ch;
     o.inMatch=pr.m===matchId;
     if(!o.inMatch){o.frozen=false;o.rdy=false;o.T.i=-1;continue}
     o.score=Math.max(0,Number(pr.s)|0);o.fin=pr.fin===true;o.rdy=pr.rdy===true;o.ph=pr.ph;o.lv=pr.lv;
@@ -532,7 +546,7 @@ function renderLobby(){
   }else{
     for(const p of st){
       const me=isSelf(p),inLobby=me||p.presence.ph==='lobby',r=me?rdy:(inLobby&&p.presence.rdy===true);
-      add((String(p.presence.n).slice(0,12)||'矿友')+(me?'（你）':''),r?'已准备':(inLobby?'未准备':'还在看结算'),me,r,me?null:p.peer);
+      add((String(p.presence.n).slice(0,12)||'矿友')+(me?'（你）':'')+' · '+chOf(me?myChar:p.presence.ch).name,r?'已准备':(inLobby?'未准备':'还在看结算'),me,r,me?null:p.peer);
     }
     if(st.length<4)add('空位','最多 4 人',false,false);
     if(st.length<2)note='让朋友打开同一个链接，输入房间号 '+code+'。2 到 4 个人都能开。';
@@ -571,7 +585,7 @@ function endRound(){
   syncHud();send();
 }
 function useIce(){
-  if(phase!=='play'||mode!=='duo'||ice<=0)return;
+  if(phase!=='play'||mode!=='duo'||ice<=0||frozen>0)return;
   const tg=opps.filter(o=>o.here&&o.inMatch&&!o.frozen);
   if(!tg.length)return;
   ice--;fzN++;
@@ -586,7 +600,7 @@ function explode(b){
   }
 }
 function boom(){
-  if(phase!=='play'||dyn<=0||hook.state!=='back'||!hook.item)return;
+  if(phase!=='play'||frozen>0||dyn<=0||hook.state!=='back'||!hook.item)return;
   const it=hook.item;dyn--;it.gone=true;got.push(it.id);hook.item=null;dirty=true;
   floats.push({x:it.x,y:it.y,txt:'轰',t:0,big:true});
   syncHud();send();
@@ -637,7 +651,7 @@ function update(dt,now){
   if(duo)for(const o of opps){
     const D=o.D;
     if(!o.frozen){
-      if(D.st===0){D.sw+=dt;D.a=1.25*Math.sin(D.sw*1.7);D.L+=(REST-D.L)*Math.min(1,dt*20)}
+      if(D.st===0){D.sw+=dt*chOf(o.ch).swing;D.a=1.25*Math.sin(D.sw*1.7);D.L+=(REST-D.L)*Math.min(1,dt*20)}
       else if(D.st===1)D.L=Math.min(700,D.L+340*dt);
       else D.L=Math.max(REST,D.L-D.v*dt);
     }
@@ -667,7 +681,7 @@ function update(dt,now){
   }
   const h=hook,px=myPivot();
   if(frozen>0&&phase==='play'){frozen-=dt;if(frozen<=0){frozen=0;dirty=true;syncHud()}}
-  else if(h.state==='swing'){h.sw+=dt;h.ang=1.25*Math.sin(h.sw*1.7)}
+  else if(h.state==='swing'){h.sw+=dt*chOf(myChar).swing;h.ang=1.25*Math.sin(h.sw*1.7)}
   else if(h.state==='out'){
     h.L+=340*dt;const t=tipOf(px,h.ang,h.L);
     for(const it of items){
@@ -682,7 +696,7 @@ function update(dt,now){
     }
     if(h.state==='out'&&(t.x<4||t.x>W-4||t.y>H-4)){h.state='back';dirty=true}
   }else{
-    h.L-=(h.item?260/h.item.w*(active.power?2:1):480)*dt;
+    h.L-=(h.item?260/h.item.w*(active.power?2:1)*chOf(myChar).pull:480)*dt;
     if(h.item)place(h.item,px,h.ang,h.L);
     if(h.L<=REST){
       h.L=REST;
@@ -690,6 +704,7 @@ function update(dt,now){
         const it=h.item;let v=it.val;
         if(active.gem&&(it.kind==='gem'||it.kind==='bug'))v=Math.round(v*1.5);
         if(active.luck&&it.kind==='bag')v*=2;
+        if(it.kind==='bug')v*=chOf(myChar).bug;
         it.gone=true;got.push(it.id);score+=v;earned+=v;
         floats.push({x:px,y:PY+34,txt:'+'+v,t:0,big:v>=300});
         h.item=null;h.state='swing';syncHud();send();
@@ -790,53 +805,77 @@ function drawItem(it){
   ctx.restore();
 }
 /* 站在绞盘旁边摇把手的圣诞老人：sx 是他站的位置，(hx,hy) 是把手 */
-/* 卡通圣诞老人，原点在两脚中间，(hx,hy) 是他握着的绞盘把手，t 用来让他跟着摇把手一起晃 */
-function drawSanta(hx,hy,t){
-  const red='#dc3a30',dark='#8a1d1a',white='#fffaf2',skin='#f7d0aa',ink='#2a1a14';
-  const bob=Math.sin(t)*.7;
-  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-  /* 靴子 */
-  ctx.fillStyle=ink;ctx.beginPath();ctx.ellipse(-4.2,-1.8,4,2.6,0,0,6.3);ctx.ellipse(4.2,-1.8,4,2.6,0,0,6.3);ctx.fill();
-  ctx.translate(0,bob);
-  /* 后面那只手叉在腰上 */
-  ctx.strokeStyle=dark;ctx.lineWidth=5.6;ctx.beginPath();ctx.moveTo(6,-15.5);ctx.lineTo(10,-9.5);ctx.stroke();
-  ctx.strokeStyle=red;ctx.lineWidth=4.2;ctx.stroke();
-  ctx.fillStyle=white;ctx.beginPath();ctx.arc(10.2,-8.8,2.7,0,6.3);ctx.fill();
-  /* 圆滚滚的身体 */
-  ctx.fillStyle=red;ctx.strokeStyle=dark;ctx.lineWidth=.9;
-  ctx.beginPath();ctx.ellipse(0,-10.5,9.2,8.8,0,0,6.3);ctx.fill();ctx.stroke();
-  ctx.save();ctx.beginPath();ctx.ellipse(0,-10.5,9.2,8.8,0,0,6.3);ctx.clip();
-  ctx.fillStyle=white;ctx.fillRect(-10,-5.2,20,4);ctx.fillRect(-1.5,-20,3,16);
-  ctx.fillStyle=ink;ctx.fillRect(-10,-12,20,3.2);
-  ctx.restore();
-  ctx.fillStyle='#f2b632';ctx.fillRect(-2.6,-12.9,5.2,5);ctx.fillStyle=ink;ctx.fillRect(-1.2,-11.6,2.4,2.4);
-  /* 头和大胡子 */
-  ctx.fillStyle=skin;ctx.beginPath();ctx.arc(0,-23,7.4,0,6.3);ctx.fill();
-  ctx.fillStyle=white;ctx.beginPath();
-  for(const c of[[-6,-20.5,3.3],[-4.4,-16.6,3.5],[-1.6,-14.2,3.6],[1.6,-14.2,3.6],[4.4,-16.6,3.5],[6,-20.5,3.3],[0,-18.5,5.2]]){ctx.moveTo(c[0]+c[2],c[1]);ctx.arc(c[0],c[1],c[2],0,6.3)}
-  ctx.fill();
-  ctx.fillStyle='rgba(236,112,100,.6)';ctx.beginPath();ctx.arc(-4.7,-21.6,1.7,0,6.3);ctx.arc(4.7,-21.6,1.7,0,6.3);ctx.fill();
-  ctx.strokeStyle='#b23a34';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,-18.9,1.9,.5,2.64);ctx.stroke();
-  ctx.fillStyle=white;ctx.strokeStyle='#ddd5c6';ctx.lineWidth=.5;
-  ctx.beginPath();ctx.ellipse(-2.9,-19.9,3.2,1.8,.28,0,6.3);ctx.fill();ctx.stroke();
-  ctx.beginPath();ctx.ellipse(2.9,-19.9,3.2,1.8,-.28,0,6.3);ctx.fill();ctx.stroke();
-  ctx.fillStyle='#ec9a84';ctx.beginPath();ctx.arc(0,-21.6,1.9,0,6.3);ctx.fill();
-  ctx.fillStyle=ink;ctx.beginPath();ctx.arc(-2.8,-24.4,1.15,0,6.3);ctx.arc(2.8,-24.4,1.15,0,6.3);ctx.fill();
-  ctx.fillStyle=white;ctx.beginPath();ctx.arc(-2.4,-24.8,.4,0,6.3);ctx.arc(3.2,-24.8,.4,0,6.3);ctx.fill();
-  ctx.strokeStyle=white;ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(-4.3,-26.6);ctx.lineTo(-1.6,-26.9);ctx.moveTo(1.6,-26.9);ctx.lineTo(4.3,-26.6);ctx.stroke();
-  /* 帽子 */
-  ctx.fillStyle=red;ctx.strokeStyle=dark;ctx.lineWidth=.9;
-  ctx.beginPath();ctx.moveTo(-7.6,-27.5);ctx.quadraticCurveTo(-6.5,-38,2,-38.6);ctx.quadraticCurveTo(9.5,-38.8,11,-32);ctx.quadraticCurveTo(6.6,-34.2,7.6,-27.5);ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.fillStyle=white;
-  ctx.beginPath();ctx.moveTo(-8.6,-27.4);ctx.arc(-6.6,-27.4,2,3.14,4.71);ctx.lineTo(6.6,-29.4);ctx.arc(6.6,-27.4,2,4.71,6.28);ctx.arc(6.6,-27.4,2,0,1.57);ctx.lineTo(-6.6,-25.4);ctx.arc(-6.6,-27.4,2,1.57,3.14);ctx.fill();
-  ctx.beginPath();ctx.arc(11,-31.2,3,0,6.3);ctx.fill();
-  /* 摇把手的那只胳膊 */
-  ctx.strokeStyle=dark;ctx.lineWidth=5.6;ctx.beginPath();ctx.moveTo(-5.5,-15.5);ctx.lineTo(hx+2.5,hy-bob);ctx.stroke();
-  ctx.strokeStyle=red;ctx.lineWidth=4.2;ctx.stroke();
-  ctx.fillStyle=white;ctx.beginPath();ctx.arc(hx,hy-bob,3,0,6.3);ctx.fill();
-  ctx.restore();
+/* 三个卡通角色。原点在两脚中间，(hx,hy) 是握着的绞盘把手，t 让他们跟着摇把手一起晃 */
+function drawChar(g,kind,hx,hy,t){
+  const ink='#2a1a14',white='#fffaf2',gold='#f2b632';
+  const skin=kind==='pharaoh'?'#d9a066':'#f7d0aa',edge=kind==='pharaoh'?'#93622f':'#b98a63';
+  const armC=kind==='princess'?'#7fc8c0':skin,armE=kind==='princess'?'#3f8f88':edge,armW=kind==='strong'?6.2:kind==='princess'?3.6:4.4;
+  const bob=Math.sin(t)*.7,dot=(x,y,r)=>{g.beginPath();g.arc(x,y,r,0,6.3);g.fill()};
+  g.save();g.lineCap='round';g.lineJoin='round';
+  g.fillStyle=kind==='princess'?'#3f8f88':kind==='pharaoh'?'#c9962b':ink;
+  g.beginPath();g.ellipse(-4.2,-1.8,4,2.6,0,0,6.3);g.ellipse(4.2,-1.8,4,2.6,0,0,6.3);g.fill();
+  g.translate(0,bob);
+  /* 后面那只手叉腰 */
+  g.strokeStyle=armE;g.lineWidth=armW+1.4;g.beginPath();g.moveTo(6,-15.5);g.lineTo(10,-9.5);g.stroke();
+  g.strokeStyle=armC;g.lineWidth=armW;g.stroke();
+  g.fillStyle=skin;dot(10.2,-8.8,kind==='strong'?3.1:2.5);
+  if(kind==='strong'){
+    g.fillStyle=skin;g.strokeStyle=edge;g.lineWidth=.9;g.beginPath();g.ellipse(0,-10.5,10.2,8.8,0,0,6.3);g.fill();g.stroke();
+    g.save();g.beginPath();g.ellipse(0,-10.5,10.2,8.8,0,0,6.3);g.clip();
+    g.fillStyle='#3d4452';g.fillRect(-11,-13.5,22,14);g.beginPath();g.moveTo(-7.5,-20);g.lineTo(-4,-20);g.lineTo(3,-13);g.lineTo(-3,-13);g.closePath();g.fill();
+    g.fillStyle=gold;g.fillRect(-11,-7.2,22,3.2);g.restore();
+    g.fillStyle='#a8740f';g.fillRect(-2.6,-8,5.2,4.8);g.fillStyle=gold;g.fillRect(-1.4,-6.8,2.8,2.4);
+  }else if(kind==='princess'){
+    g.fillStyle='#7fc8c0';g.strokeStyle='#3f8f88';g.lineWidth=.9;
+    g.beginPath();g.moveTo(-5.2,-18.5);g.lineTo(5.2,-18.5);g.quadraticCurveTo(6.5,-9,11,-2.5);g.lineTo(-11,-2.5);g.quadraticCurveTo(-6.5,-9,-5.2,-18.5);g.fill();g.stroke();
+    g.fillStyle=white;for(const x of[-9,-4.5,0,4.5,9])dot(x,-2.6,2.5);
+    g.fillStyle='#3f8f88';g.fillRect(-6,-13.2,12,2.2);g.fillStyle=white;dot(0,-12.1,1.5);
+  }else{
+    g.fillStyle=skin;g.strokeStyle=edge;g.lineWidth=.9;g.beginPath();g.ellipse(0,-10.5,8.8,8.8,0,0,6.3);g.fill();g.stroke();
+    g.save();g.beginPath();g.ellipse(0,-10.5,8.8,8.8,0,0,6.3);g.clip();
+    g.fillStyle=white;g.fillRect(-10,-9,20,10);
+    g.fillStyle=gold;g.fillRect(-10,-10.6,20,2.4);dot(0,-22,8.6);
+    g.strokeStyle='#1f9aa0';g.lineWidth=1.5;g.beginPath();g.arc(0,-22,6.6,0,6.3);g.stroke();
+    g.fillStyle='#2456a6';g.fillRect(-1.7,-8.2,3.4,9);g.restore();
+  }
+  /* 头 */
+  if(kind==='princess'){g.fillStyle='#3b2a22';dot(0,-23.6,8.5);dot(-7.8,-29,3.5);dot(7.8,-29,3.5)}
+  if(kind==='pharaoh'){
+    const nemes=()=>{g.beginPath();g.moveTo(-8.8,-24.5);g.arc(0,-24.5,8.8,3.1416,0);g.lineTo(11.2,-13);g.lineTo(5.2,-13);g.lineTo(5.6,-22);g.lineTo(-5.6,-22);g.lineTo(-5.2,-13);g.lineTo(-11.2,-13);g.closePath()};
+    g.fillStyle='#e9b92f';nemes();g.fill();
+    g.save();nemes();g.clip();g.strokeStyle='#2456a6';g.lineWidth=1.2;
+    for(let y=-32;y<-12;y+=2.7){g.beginPath();g.moveTo(-12,y);g.lineTo(12,y);g.stroke()}
+    g.restore();
+  }
+  g.fillStyle=skin;
+  if(kind==='strong'){dot(-7.4,-23,1.7);dot(7.4,-23,1.7)}
+  dot(0,-23,kind==='pharaoh'?6.9:7.4);
+  if(kind!=='pharaoh'){g.fillStyle='rgba(236,112,100,'+(kind==='princess'?.6:.35)+')';dot(-4.7,-21.4,1.7);dot(4.7,-21.4,1.7)}
+  g.strokeStyle='#a13a34';g.lineWidth=1;g.beginPath();g.arc(0,-21,2.3,.45,2.69);g.stroke();
+  g.fillStyle=ink;dot(-2.8,-24.2,1.15);dot(2.8,-24.2,1.15);
+  g.fillStyle=white;dot(-2.4,-24.6,.4);dot(3.2,-24.6,.4);
+  if(kind==='strong'){
+    g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=1.1;g.beginPath();g.arc(0,-23,5.6,3.7,4.5);g.stroke();
+    g.strokeStyle=ink;g.lineWidth=1.5;g.beginPath();g.moveTo(-4.6,-26.2);g.lineTo(-1.5,-26.2);g.moveTo(4.6,-26.2);g.lineTo(1.5,-26.2);g.stroke();
+    g.fillStyle='#5a3a26';g.beginPath();g.ellipse(0,-16.9,2.6,2,0,0,6.3);g.fill();
+  }else if(kind==='princess'){
+    g.fillStyle='#3b2a22';g.beginPath();g.ellipse(0,-26.8,7.5,4,0,3.1416,0);g.fill();
+    g.beginPath();g.ellipse(-3.4,-26.8,4,1.9,0,0,3.1416);g.ellipse(3.6,-26.8,3.8,1.6,0,0,3.1416);g.fill();
+    g.fillStyle='#e8eef2';g.strokeStyle='#8fa3ad';g.lineWidth=.6;
+    g.beginPath();g.moveTo(-4.4,-30.2);g.lineTo(-4,-32.6);g.lineTo(-2,-31.6);g.lineTo(0,-34.2);g.lineTo(2,-31.6);g.lineTo(4,-32.6);g.lineTo(4.4,-30.2);g.closePath();g.fill();g.stroke();
+    g.fillStyle='#2456a6';dot(0,-31.6,.9);
+  }else{
+    g.fillStyle='#e9b92f';g.fillRect(-7,-30,14,2.4);g.fillStyle='#1f9aa0';dot(0,-30.6,1.5);
+    g.strokeStyle=ink;g.lineWidth=.8;g.beginPath();g.moveTo(-3.9,-24);g.lineTo(-5.9,-23.8);g.moveTo(3.9,-24);g.lineTo(5.9,-23.8);g.stroke();
+    g.fillStyle='#2456a6';g.fillRect(-1.3,-16.4,2.6,4.4);g.fillStyle='#e9b92f';g.fillRect(-1.3,-13.2,2.6,1.2);
+  }
+  /* 摇把手的胳膊 */
+  g.strokeStyle=armE;g.lineWidth=armW+1.4;g.beginPath();g.moveTo(-5.5,-15.5);g.lineTo(hx+2.5,hy-bob);g.stroke();
+  g.strokeStyle=armC;g.lineWidth=armW;g.stroke();
+  g.fillStyle=skin;dot(hx,hy-bob,kind==='strong'?3.3:2.7);
+  g.restore();
 }
-function drawRig(px,a,L,holding,label,mine,iced,k){
+function drawRig(px,a,L,holding,label,mine,iced,k,chr){
   k=k||1;
   const rope=iced?'#9fe8ff':(mine?'#f2b632':'#efe6d2'),th=L/12;
   /* 井架、绞盘和圣诞老人：以挂绳子的点为原点，人多时整体缩小 */
@@ -852,7 +891,7 @@ function drawRig(px,a,L,holding,label,mine,iced,k){
   ctx.fillStyle='#0c181d';ctx.beginPath();ctx.arc(0,0,4,0,6.3);ctx.fill();
   const hx=Math.cos(th)*10,hy=-16+Math.sin(th)*10;
   ctx.strokeStyle='#efe6d2';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(hx,hy);ctx.stroke();
-  ctx.translate(27,6/k);drawSanta(hx-27,hy-6/k,th);
+  ctx.translate(27,6/k);drawChar(ctx,CHARS[chr]?chr:'pharaoh',hx-27,hy-6/k,th);
   ctx.restore();
   if(label){
     ctx.font=(k<1?11:13)+'px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
@@ -882,17 +921,17 @@ function draw(){
   const many=nPlayers>2,rk=rigK();
   if(duo)for(const o of opps){
     ctx.globalAlpha=o.here&&o.inMatch?1:.35;
-    drawRig(pivotOf(o.side),o.D.a,o.D.L,o.T.i>=0,(many?o.name.slice(0,5):o.name)+(o.frozen?(many?'·冻':' · 冻住'):''),false,o.frozen,rk);
+    drawRig(pivotOf(o.side),o.D.a,o.D.L,o.T.i>=0,(many?o.name.slice(0,5):o.name)+(o.frozen?(many?'·冻':' · 冻住'):''),false,o.frozen,rk,o.ch);
   }
   ctx.globalAlpha=1;
-  drawRig(myPivot(),hook.ang,hook.L,!!hook.item,duo?(many?'你':nick+'（你）'):'',true,frozen>0,rk);
+  drawRig(myPivot(),hook.ang,hook.L,!!hook.item,duo?(many?'你':nick+'（你）'):'',true,frozen>0,rk,myChar);
   if(frozen>0&&phase==='play'){
     ctx.fillStyle='rgba(159,232,255,.14)';ctx.fillRect(0,0,W,H);
     ctx.font='26px '+FONT;ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.lineWidth=5;ctx.strokeStyle='#0c181d';ctx.strokeText('被冻住 '+Math.ceil(frozen)+' 秒',W/2,110);
     ctx.fillStyle='#9fe8ff';ctx.fillText('被冻住 '+Math.ceil(frozen)+' 秒',W/2,110);
   }
-  if(active.aim&&phase==='play'&&hook.state==='swing'&&frozen<=0){
+  if((active.aim||chOf(myChar).aim)&&phase==='play'&&hook.state==='swing'&&frozen<=0){
     const t=tipOf(myPivot(),hook.ang,hook.L+16),e=tipOf(myPivot(),hook.ang,700);
     ctx.save();ctx.setLineDash([6,7]);ctx.strokeStyle='rgba(242,182,50,.75)';ctx.lineWidth=1.5;
     ctx.beginPath();ctx.moveTo(t.x,t.y);ctx.lineTo(e.x,e.y);ctx.stroke();ctx.restore();
@@ -926,6 +965,23 @@ function draw(){
 }
 
 /* ---------- 启动 ---------- */
+function buildChars(){
+  const box=$('chars');box.textContent='';
+  for(const k of Object.keys(CHARS)){
+    const b=document.createElement('button');b.type='button';b.className='char';b.setAttribute('role','radio');b.dataset.k=k;
+    const c=document.createElement('canvas'),d=Math.min(window.devicePixelRatio||1,3);c.width=c.height=Math.round(52*d);
+    const g=c.getContext('2d');g.scale(d,d);g.translate(29,49);g.scale(1.22,1.22);drawChar(g,k,-13,-17,0);
+    const n=document.createElement('span');n.textContent=CHARS[k].name;
+    b.appendChild(c);b.appendChild(n);
+    b.addEventListener('click',()=>{myChar=k;saveLocal();pickChar()});
+    box.appendChild(b);
+  }
+  pickChar();
+}
+function pickChar(){
+  for(const b of $('chars').children)b.setAttribute('aria-checked',b.dataset.k===myChar?'true':'false');
+  $('charDesc').textContent=CHARS[myChar].name+'：'+CHARS[myChar].desc;
+}
 /* 页面有新版本时自动换到新版，避免两个人用的不是同一版 */
 function checkUpdate(){
   if(phase!=='join'&&phase!=='lobby')return;
@@ -941,6 +997,7 @@ function start(saved){
   saved=saved||{};
   if(saved.nick)nick=String(saved.nick).slice(0,12);
   if(saved.code)code=cleanCode(saved.code);
+  buildChars();
   toJoin();resize();
   $('ver').textContent='版本 '+VER+'。一起玩的人版本要一样。';
   checkUpdate();setInterval(checkUpdate,60000);
