@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""夺金矿坑 账号与战绩服务：只用 Python 标准库。监听 127.0.0.1:8787，由 Caddy 转发 /api/*。"""
+import hashlib, hmac, json, os, re, secrets, sqlite3, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+DB = os.environ.get('GOLD_DB', '/var/lib/goldapi/game.db')
+PORT = int(os.environ.get('GOLD_PORT', '8787'))
+ORIGINS = {'https://yuanbaogaming.com', 'https://www.yuanbaogaming.com', 'https://47-238-70-73.sslip.io', 'https://yuanziii.github.io'}
+CHARS = {'strong', 'princess', 'pharaoh', 'thief', 'blaster', 'fisher', 'gambler'}
+NAME_RE = re.compile(r'^[0-9A-Za-z_\u4e00-\u9fff]{2,12}$')
+lock = threading.Lock()
+fails = {}  # ip -> [timestamps]
+
+
+def db():
+    c = sqlite3.connect(DB, timeout=10)
+    c.row_factory = sqlite3.Row
+    c.execute('PRAGMA journal_mode=WAL')
+    c.execute('PRAGMA foreign_keys=ON')
+    return c
+
+
+def init():
+    os.makedirs(os.path.dirname(DB), exist_ok=True)
+    with db() as c:
+        c.executescript('''
+        CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, lname TEXT NOT NULL UNIQUE,
+            salt BLOB NOT NULL, pw BLOB NOT NULL, created INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS sessions(th TEXT PRIMARY KEY, uid INTEGER NOT NULL REFERENCES users(id), created INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS results(id INTEGER PRIMARY KEY, mid TEXT NOT NULL, uid INTEGER NOT NULL REFERENCES users(id),
+            mode TEXT NOT NULL, nl INTEGER NOT NULL, ch TEXT NOT NULL, score INTEGER NOT NULL, rank INTEGER NOT NULL,
+            n INTEGER NOT NULL, won INTEGER NOT NULL, ts INTEGER NOT NULL, UNIQUE(mid, uid));
+        CREATE INDEX IF NOT EXISTS results_uid ON results(uid);
+        ''')
+
+
+def hash_pw(pw, salt):
+    return hashlib.scrypt(pw.encode('utf8'), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+
+
+def stats_for(c, uid):
+    rows = c.execute('SELECT ch, COUNT(*) g, SUM(won) w, MAX(score) best FROM results WHERE uid=? GROUP BY ch', (uid,)).fetchall()
+    heroes = {r['ch']: {'games': r['g'], 'wins': r['w'] or 0, 'best': r['best'] or 0} for r in rows}
+    g = sum(h['games'] for h in heroes.values())
+    w = sum(h['wins'] for h in heroes.values())
+    recent = [dict(r) for r in c.execute('SELECT mode, nl, ch, score, rank, n, won, ts FROM results WHERE uid=? ORDER BY ts DESC LIMIT 10', (uid,))]
+    return {'games': g, 'wins': w, 'best': max([h['best'] for h in heroes.values()] or [0]), 'heroes': heroes, 'recent': recent}
+
+
+class H(BaseHTTPRequestHandler):
+    server_version = 'goldapi'
+    protocol_version = 'HTTP/1.1'
+
+    def log_message(self, *a):
+        pass
+
+    def ip(self):
+        return (self.headers.get('X-Forwarded-For') or self.client_address[0]).split(',')[0].strip()
+
+    def out(self, code, obj):
+        body = json.dumps(obj, ensure_ascii=False).encode('utf8')
+        self.send_response(code)
+        o = self.headers.get('Origin')
+        if o in ORIGINS:
+            self.send_header('Access-Control-Allow-Origin', o)
+            self.send_header('Vary', 'Origin')
+            self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+            self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+            self.send_header('Access-Control-Max-Age', '86400')
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def body(self):
+        n = int(self.headers.get('Content-Length') or 0)
+        if n <= 0 or n > 4096:
+            return None
+        try:
+            d = json.loads(self.rfile.read(n).decode('utf8'))
+            return d if isinstance(d, dict) else None
+        except Exception:
+            return None
+
+    def user(self, c):
+        a = self.headers.get('Authorization') or ''
+        if not a.startswith('Bearer '):
+            return None
+        th = hashlib.sha256(a[7:].encode()).hexdigest()
+        return c.execute('SELECT u.id, u.name FROM sessions s JOIN users u ON u.id=s.uid WHERE s.th=?', (th,)).fetchone()
+
+    def throttled(self):
+        now = time.time()
+        with lock:
+            v = [t for t in fails.get(self.ip(), []) if now - t < 600]
+            fails[self.ip()] = v
+            return len(v) >= 10
+
+    def fail(self):
+        with lock:
+            fails.setdefault(self.ip(), []).append(time.time())
+
+    def session(self, c, uid, name):
+        tok = secrets.token_urlsafe(32)
+        c.execute('INSERT INTO sessions(th, uid, created) VALUES(?,?,?)', (hashlib.sha256(tok.encode()).hexdigest(), uid, int(time.time())))
+        return {'ok': True, 'token': tok, 'user': name}
+
+    def do_OPTIONS(self):
+        self.out(204 if False else 200, {})
+
+    def do_GET(self):
+        p = self.path.split('?')[0]
+        try:
+            with db() as c:
+                if p == '/api/me':
+                    u = self.user(c)
+                    if not u:
+                        return self.out(401, {'ok': False, 'err': 'auth'})
+                    return self.out(200, {'ok': True, 'user': u['name'], 'stats': stats_for(c, u['id'])})
+                if p == '/api/leaderboard':
+                    m = re.search(r'[?&]ch=([a-z]+)', self.path)
+                    ch = m.group(1) if m and m.group(1) in CHARS else None
+                    rows = c.execute('''SELECT u.name, COUNT(*) g, SUM(r.won) w, MAX(r.score) best FROM results r JOIN users u ON u.id=r.uid
+                        WHERE (? IS NULL OR r.ch=?) GROUP BY r.uid ORDER BY w DESC, (w*1.0/g) DESC, best DESC LIMIT 30''', (ch, ch)).fetchall()
+                    return self.out(200, {'ok': True, 'top': [{'name': r['name'], 'games': r['g'], 'wins': r['w'] or 0, 'best': r['best'] or 0} for r in rows]})
+                if p == '/api/health':
+                    return self.out(200, {'ok': True})
+        except Exception:
+            return self.out(500, {'ok': False, 'err': 'server'})
+        self.out(404, {'ok': False, 'err': 'notfound'})
+
+    def do_POST(self):
+        p = self.path.split('?')[0]
+        d = self.body()
+        if d is None:
+            return self.out(400, {'ok': False, 'err': 'bad'})
+        try:
+            if p in ('/api/register', '/api/login'):
+                name, pw = d.get('u'), d.get('p')
+                if not isinstance(name, str) or not isinstance(pw, str):
+                    return self.out(400, {'ok': False, 'err': 'bad'})
+                name = name.strip()
+                if self.throttled():
+                    return self.out(429, {'ok': False, 'err': 'slow'})
+                if p == '/api/register':
+                    if not NAME_RE.match(name):
+                        return self.out(400, {'ok': False, 'err': 'name'})
+                    if not 6 <= len(pw) <= 64:
+                        return self.out(400, {'ok': False, 'err': 'pw'})
+                    salt = os.urandom(16)
+                    h = hash_pw(pw, salt)
+                    with db() as c:
+                        try:
+                            cur = c.execute('INSERT INTO users(name, lname, salt, pw, created) VALUES(?,?,?,?,?)', (name, name.lower(), salt, h, int(time.time())))
+                        except sqlite3.IntegrityError:
+                            self.fail()
+                            return self.out(409, {'ok': False, 'err': 'taken'})
+                        return self.out(200, self.session(c, cur.lastrowid, name))
+                with db() as c:
+                    u = c.execute('SELECT id, name, salt, pw FROM users WHERE lname=?', (name.lower(),)).fetchone()
+                    ok = bool(u) and len(pw) <= 64 and hmac.compare_digest(hash_pw(pw, u['salt']), u['pw'])
+                    if not ok:
+                        self.fail()
+                        return self.out(401, {'ok': False, 'err': 'cred'})
+                    return self.out(200, self.session(c, u['id'], u['name']))
+            if p == '/api/logout':
+                a = self.headers.get('Authorization') or ''
+                with db() as c:
+                    c.execute('DELETE FROM sessions WHERE th=?', (hashlib.sha256(a[7:].encode()).hexdigest(),))
+                return self.out(200, {'ok': True})
+            if p == '/api/match':
+                with db() as c:
+                    u = self.user(c)
+                    if not u:
+                        return self.out(401, {'ok': False, 'err': 'auth'})
+                    try:
+                        mid = str(d.get('mid'))[:40]
+                        mode = d.get('mode')
+                        nl, score, rank, n = int(d.get('nl')), int(d.get('score')), int(d.get('rank')), int(d.get('n'))
+                        ch, won = d.get('ch'), 1 if d.get('won') is True else 0
+                    except Exception:
+                        return self.out(400, {'ok': False, 'err': 'bad'})
+                    if not (re.match(r'^[0-9A-Za-z#_.-]{4,40}$', mid) and mode in ('ffa', 'team') and nl in (3, 5, 9) and ch in CHARS
+                            and 2 <= n <= 4 and 1 <= rank <= n and 0 <= score <= 10 ** 7 and not (won and mode == 'ffa' and rank != 1)):
+                        return self.out(400, {'ok': False, 'err': 'bad'})
+                    c.execute('INSERT OR IGNORE INTO results(mid, uid, mode, nl, ch, score, rank, n, won, ts) VALUES(?,?,?,?,?,?,?,?,?,?)',
+                              (mid, u['id'], mode, nl, ch, score, rank, n, won, int(time.time())))
+                    return self.out(200, {'ok': True, 'stats': stats_for(c, u['id'])})
+        except Exception:
+            return self.out(500, {'ok': False, 'err': 'server'})
+        self.out(404, {'ok': False, 'err': 'notfound'})
+
+
+if __name__ == '__main__':
+    init()
+    ThreadingHTTPServer(('127.0.0.1', PORT), H).serve_forever()
