@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 DB = os.environ.get('GOLD_DB', '/var/lib/goldapi/game.db')
 PORT = int(os.environ.get('GOLD_PORT', '8787'))
 ORIGINS = {'https://yuanbaogaming.com', 'https://www.yuanbaogaming.com', 'https://47-238-70-73.sslip.io', 'https://yuanziii.github.io'}
+CAPS = {'steal': 10 ** 6, 'earn': 10 ** 7, 'bug': 200, 'skull': 200, 'boom': 1000, 'ice': 60, 'net5': 60}
 CHARS = {'strong', 'princess', 'pharaoh', 'thief', 'blaster', 'fisher', 'gambler'}
 NAME_RE = re.compile(r'^[0-9A-Za-z_\u4e00-\u9fff]{2,12}$')
 lock = threading.Lock()
@@ -31,6 +32,7 @@ def init():
             mode TEXT NOT NULL, nl INTEGER NOT NULL, ch TEXT NOT NULL, score INTEGER NOT NULL, rank INTEGER NOT NULL,
             n INTEGER NOT NULL, won INTEGER NOT NULL, ts INTEGER NOT NULL, UNIQUE(mid, uid));
         CREATE INDEX IF NOT EXISTS results_uid ON results(uid);
+        CREATE TABLE IF NOT EXISTS totals(uid INTEGER NOT NULL REFERENCES users(id), k TEXT NOT NULL, v INTEGER NOT NULL, PRIMARY KEY(uid, k));
         ''')
 
 
@@ -44,7 +46,8 @@ def stats_for(c, uid):
     g = sum(h['games'] for h in heroes.values())
     w = sum(h['wins'] for h in heroes.values())
     recent = [dict(r) for r in c.execute('SELECT mode, nl, ch, score, rank, n, won, ts FROM results WHERE uid=? ORDER BY ts DESC LIMIT 10', (uid,))]
-    return {'games': g, 'wins': w, 'best': max([h['best'] for h in heroes.values()] or [0]), 'heroes': heroes, 'recent': recent}
+    totals = {r['k']: r['v'] for r in c.execute('SELECT k, v FROM totals WHERE uid=?', (uid,))}
+    return {'totals': totals, 'games': g, 'wins': w, 'best': max([h['best'] for h in heroes.values()] or [0]), 'heroes': heroes, 'recent': recent}
 
 
 class H(BaseHTTPRequestHandler):
@@ -184,8 +187,14 @@ class H(BaseHTTPRequestHandler):
                     if not (re.match(r'^[0-9A-Za-z#_.-]{4,40}$', mid) and mode in ('ffa', 'team') and nl in (3, 5, 9) and ch in CHARS
                             and 2 <= n <= 4 and 1 <= rank <= n and 0 <= score <= 10 ** 7 and not (won and mode == 'ffa' and rank != 1)):
                         return self.out(400, {'ok': False, 'err': 'bad'})
-                    c.execute('INSERT OR IGNORE INTO results(mid, uid, mode, nl, ch, score, rank, n, won, ts) VALUES(?,?,?,?,?,?,?,?,?,?)',
-                              (mid, u['id'], mode, nl, ch, score, rank, n, won, int(time.time())))
+                    cur = c.execute('INSERT OR IGNORE INTO results(mid, uid, mode, nl, ch, score, rank, n, won, ts) VALUES(?,?,?,?,?,?,?,?,?,?)',
+                                    (mid, u['id'], mode, nl, ch, score, rank, n, won, int(time.time())))
+                    st = d.get('st')
+                    if cur.rowcount == 1 and isinstance(st, dict):
+                        for k, cap in CAPS.items():
+                            v = st.get(k)
+                            if isinstance(v, int) and not isinstance(v, bool) and 0 < v:
+                                c.execute('INSERT INTO totals(uid, k, v) VALUES(?,?,?) ON CONFLICT(uid, k) DO UPDATE SET v=v+excluded.v', (u['id'], k, min(v, cap)))
                     return self.out(200, {'ok': True, 'stats': stats_for(c, u['id'])})
         except Exception:
             return self.out(500, {'ok': False, 'err': 'server'})
