@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 DB = os.environ.get('GOLD_DB', '/var/lib/goldapi/game.db')
 PORT = int(os.environ.get('GOLD_PORT', '8787'))
 ORIGINS = {'https://yuanbaogaming.com', 'https://www.yuanbaogaming.com', 'https://47-238-70-73.sslip.io', 'https://yuanziii.github.io'}
+PRICES = {'marmot': 300, 'hog': 200}  # 金币价格，要和网页里的 PET_PRICE 一致
 PET_RATE = 5  # 每 1000 局里有几局会出现宠物，要和网页里的 PET_RATE 一致
 M32 = 0xffffffff
 
@@ -56,6 +57,7 @@ def init():
         CREATE TABLE IF NOT EXISTS level_log(mid TEXT NOT NULL, uid INTEGER NOT NULL, lv INTEGER NOT NULL, earn INTEGER NOT NULL, coins INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(mid, uid, lv));
         CREATE TABLE IF NOT EXISTS pets(uid INTEGER NOT NULL REFERENCES users(id), k TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(uid, k));
         CREATE TABLE IF NOT EXISTS pet_log(mid TEXT NOT NULL, uid INTEGER NOT NULL, k TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(mid, uid, k));
+        CREATE TABLE IF NOT EXISTS purchases(id INTEGER PRIMARY KEY, uid INTEGER NOT NULL, k TEXT NOT NULL, price INTEGER NOT NULL, ts INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS totals(uid INTEGER NOT NULL REFERENCES users(id), k TEXT NOT NULL, v INTEGER NOT NULL, PRIMARY KEY(uid, k));
         ''')
 
@@ -197,6 +199,25 @@ class H(BaseHTTPRequestHandler):
                 with db() as c:
                     c.execute('DELETE FROM sessions WHERE th=?', (hashlib.sha256(a[7:].encode()).hexdigest(),))
                 return self.out(200, {'ok': True})
+            if p == '/api/buy':
+                with db() as c:
+                    u = self.user(c)
+                    if not u:
+                        return self.out(401, {'ok': False, 'err': 'auth'})
+                    k = d.get('k')
+                    if k not in PRICES:
+                        return self.out(400, {'ok': False, 'err': 'bad'})
+                    c.execute('BEGIN IMMEDIATE')
+                    if c.execute('SELECT 1 FROM pets WHERE uid=? AND k=?', (u['id'], k)).fetchone():
+                        return self.out(409, {'ok': False, 'err': 'owned'})
+                    row = c.execute("SELECT v FROM totals WHERE uid=? AND k='coins'", (u['id'],)).fetchone()
+                    have = row['v'] if row else 0
+                    if have < PRICES[k]:
+                        return self.out(402, {'ok': False, 'err': 'poor', 'coins': have})
+                    c.execute("UPDATE totals SET v=v-? WHERE uid=? AND k='coins'", (PRICES[k], u['id']))
+                    c.execute('INSERT INTO pets(uid, k, n) VALUES(?,?,1)', (u['id'], k))
+                    c.execute('INSERT INTO purchases(uid, k, price, ts) VALUES(?,?,?,?)', (u['id'], k, PRICES[k], int(time.time())))
+                    return self.out(200, {'ok': True, 'coins': have - PRICES[k], 'pets': {r['k']: r['n'] for r in c.execute('SELECT k, n FROM pets WHERE uid=?', (u['id'],))}})
             if p in ('/api/level', '/api/pet'):
                 with db() as c:
                     u = self.user(c)
