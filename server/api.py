@@ -6,6 +6,27 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 DB = os.environ.get('GOLD_DB', '/var/lib/goldapi/game.db')
 PORT = int(os.environ.get('GOLD_PORT', '8787'))
 ORIGINS = {'https://yuanbaogaming.com', 'https://www.yuanbaogaming.com', 'https://47-238-70-73.sslip.io', 'https://yuanziii.github.io'}
+PET_RATE = 5  # 每 1000 局里有几局会出现宠物，要和网页里的 PET_RATE 一致
+M32 = 0xffffffff
+
+
+def imul(a, b):
+    return ((a & M32) * (b & M32)) & M32
+
+
+def jhash(s):
+    """和网页里的 hash() 算出同一个数，用来核对这一局是不是真的会出宠物。"""
+    u = s.encode('utf-16-le')
+    cu = [u[i] | u[i + 1] << 8 for i in range(0, len(u), 2)]
+    h = (1779033703 ^ len(cu)) & M32
+    for c in cu:
+        h = imul(h ^ c, 3432918353)
+        h = ((h << 13) | (h >> 19)) & M32
+    h = imul(h ^ (h >> 16), 2246822507)
+    h = imul(h ^ (h >> 13), 3266489909)
+    return (h ^ (h >> 16)) & M32
+
+
 CAPS = {'steal': 10 ** 6, 'earn': 10 ** 7, 'bug': 200, 'skull': 200, 'boom': 1000, 'ice': 60, 'net5': 60}
 CHARS = {'strong', 'princess', 'pharaoh', 'thief', 'blaster', 'fisher', 'gambler'}
 NAME_RE = re.compile(r'^[0-9A-Za-z_\u4e00-\u9fff]{2,12}$')
@@ -32,6 +53,9 @@ def init():
             mode TEXT NOT NULL, nl INTEGER NOT NULL, ch TEXT NOT NULL, score INTEGER NOT NULL, rank INTEGER NOT NULL,
             n INTEGER NOT NULL, won INTEGER NOT NULL, ts INTEGER NOT NULL, UNIQUE(mid, uid));
         CREATE INDEX IF NOT EXISTS results_uid ON results(uid);
+        CREATE TABLE IF NOT EXISTS level_log(mid TEXT NOT NULL, uid INTEGER NOT NULL, lv INTEGER NOT NULL, earn INTEGER NOT NULL, coins INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(mid, uid, lv));
+        CREATE TABLE IF NOT EXISTS pets(uid INTEGER NOT NULL REFERENCES users(id), k TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(uid, k));
+        CREATE TABLE IF NOT EXISTS pet_log(mid TEXT NOT NULL, uid INTEGER NOT NULL, k TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(mid, uid, k));
         CREATE TABLE IF NOT EXISTS totals(uid INTEGER NOT NULL REFERENCES users(id), k TEXT NOT NULL, v INTEGER NOT NULL, PRIMARY KEY(uid, k));
         ''')
 
@@ -47,7 +71,8 @@ def stats_for(c, uid):
     w = sum(h['wins'] for h in heroes.values())
     recent = [dict(r) for r in c.execute('SELECT mode, nl, ch, score, rank, n, won, ts FROM results WHERE uid=? ORDER BY ts DESC LIMIT 10', (uid,))]
     totals = {r['k']: r['v'] for r in c.execute('SELECT k, v FROM totals WHERE uid=?', (uid,))}
-    return {'totals': totals, 'games': g, 'wins': w, 'best': max([h['best'] for h in heroes.values()] or [0]), 'heroes': heroes, 'recent': recent}
+    pets = {r['k']: r['n'] for r in c.execute('SELECT k, n FROM pets WHERE uid=?', (uid,))}
+    return {'totals': totals, 'coins': totals.get('coins', 0), 'pets': pets, 'games': g, 'wins': w, 'best': max([h['best'] for h in heroes.values()] or [0]), 'heroes': heroes, 'recent': recent}
 
 
 class H(BaseHTTPRequestHandler):
@@ -172,6 +197,34 @@ class H(BaseHTTPRequestHandler):
                 with db() as c:
                     c.execute('DELETE FROM sessions WHERE th=?', (hashlib.sha256(a[7:].encode()).hexdigest(),))
                 return self.out(200, {'ok': True})
+            if p in ('/api/level', '/api/pet'):
+                with db() as c:
+                    u = self.user(c)
+                    if not u:
+                        return self.out(401, {'ok': False, 'err': 'auth'})
+                    mid = str(d.get('mid'))[:40]
+                    if not re.match(r'^[0-9A-Za-z#_.-]{4,40}$', mid):
+                        return self.out(400, {'ok': False, 'err': 'bad'})
+                    now = int(time.time())
+                    if p == '/api/level':
+                        lv, earn = d.get('lv'), d.get('earn')
+                        if not (isinstance(lv, int) and isinstance(earn, int) and not isinstance(earn, bool) and 1 <= lv <= 9 and 0 <= earn <= 300000):
+                            return self.out(400, {'ok': False, 'err': 'bad'})
+                        add = earn // 100
+                        cur = c.execute('INSERT OR IGNORE INTO level_log(mid, uid, lv, earn, coins, ts) VALUES(?,?,?,?,?,?)', (mid, u['id'], lv, earn, add, now))
+                        if cur.rowcount == 1 and add > 0:
+                            c.execute("INSERT INTO totals(uid, k, v) VALUES(?, 'coins', ?) ON CONFLICT(uid, k) DO UPDATE SET v=v+excluded.v", (u['id'], add))
+                        else:
+                            add = 0
+                        row = c.execute("SELECT v FROM totals WHERE uid=? AND k='coins'", (u['id'],)).fetchone()
+                        return self.out(200, {'ok': True, 'added': add, 'coins': row['v'] if row else 0})
+                    k = d.get('k')
+                    if k != 'deer' or jhash(mid + '#pet') % 1000 >= PET_RATE:
+                        return self.out(400, {'ok': False, 'err': 'bad'})
+                    cur = c.execute('INSERT OR IGNORE INTO pet_log(mid, uid, k, ts) VALUES(?,?,?,?)', (mid, u['id'], k, now))
+                    if cur.rowcount == 1:
+                        c.execute('INSERT INTO pets(uid, k, n) VALUES(?,?,1) ON CONFLICT(uid, k) DO UPDATE SET n=n+1', (u['id'], k))
+                    return self.out(200, {'ok': True, 'pets': {r['k']: r['n'] for r in c.execute('SELECT k, n FROM pets WHERE uid=?', (u['id'],))}})
             if p == '/api/match':
                 with db() as c:
                     u = self.user(c)

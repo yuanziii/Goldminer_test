@@ -131,6 +131,19 @@ button,input{font:inherit;color:inherit}
 .chars.sm .char{padding:1px 0 2px;font-size:0}
 .chars.sm .char img{width:36px;height:36px}
 .chars.sm .char canvas{width:34px;height:34px}
+.winbox{position:relative;height:200px;margin:-4px 0 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border-radius:12px}
+.winbox[hidden]{display:none}
+.winbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.winbox img{position:relative;height:92px;width:auto;animation:winpop .7s cubic-bezier(.2,1.6,.4,1) both;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
+#winTag{position:relative;font-size:13px;font-weight:700;color:#2a1c02;background:var(--gold);border-radius:999px;padding:1px 12px;margin-top:2px;animation:winpop .7s .15s cubic-bezier(.2,1.6,.4,1) both}
+#winName{position:relative;font-family:var(--display);font-size:32px;line-height:1.15;color:#fff3c4;text-shadow:0 0 14px #f2b632,0 0 30px rgba(242,182,50,.8),0 2px 0 #5a3a05;animation:winpop .8s .25s cubic-bezier(.2,1.6,.4,1) both;max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes winpop{from{transform:scale(.1);opacity:0}to{transform:scale(1);opacity:1}}
+.onbox{font-size:13px}
+.onbox .onh{color:var(--dim);margin-bottom:2px}
+.onbox .onr{display:flex;align-items:center;gap:8px;padding:3px 0}
+.onbox .onr span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.onbox .onr i{font-style:normal;color:var(--dim);font-size:12px}
+.onbox .onr .seg{padding:3px 12px;flex:none}
 .toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:30;background:var(--gold);color:#2a1c02;font-weight:700;padding:9px 18px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.5);white-space:nowrap;pointer-events:none}
 #infoBody .ach{padding:8px 0;border-bottom:1px solid rgba(43,74,82,.6);display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;opacity:.72}
 #infoBody .ach.on{opacity:1}
@@ -186,7 +199,8 @@ button,input{font:inherit;color:inherit}
     <section id="vJoin">
       <h2 data-t="进房间">进房间</h2>
       <form id="joinForm" style="display:flex;flex-direction:column;gap:12px">
-        <div class="acct"><span><span data-t="账号">账号</span>：<b id="acctName"></b></span><button type="button" id="logoutBtn" data-t="退出登录">退出登录</button></div>
+        <div class="acct"><span><span data-t="账号">账号</span>：<b id="acctName"></b><span id="acctCoins"></span></span><button type="button" id="logoutBtn" data-t="退出登录">退出登录</button></div>
+        <p class="sub" id="onLine" style="margin:0"></p>
         <input id="nick" type="hidden">
         <label for="code"><span data-t="房间号">房间号</span><input id="code" maxlength="8" autocomplete="off" autocapitalize="none" data-tp="和朋友约好的字母或数字" placeholder="和朋友约好的字母或数字" enterkeyhint="go"></label>
         <div class="chars" id="chars" role="radiogroup" data-ta="选一个角色" aria-label="选一个角色"></div>
@@ -199,6 +213,7 @@ button,input{font:inherit;color:inherit}
       <h2 id="lobbyTitle">房间 8888</h2>
       <ul class="seats" id="seats"></ul>
       <div class="chars sm" id="chars2" role="radiogroup" data-ta="选一个角色" aria-label="选一个角色"></div>
+      <div class="onbox" id="onBox"></div>
       <p class="sub" id="lobbyNote">正在连接房间…</p>
       <div class="row" id="gmRow" role="group">
         <span class="sub" style="align-self:center" data-t="模式">模式</span>
@@ -231,6 +246,7 @@ button,input{font:inherit;color:inherit}
       <div class="row"><button class="btn ghost" id="quitShop" type="button" hidden data-t="退出练习">退出练习</button></div>
     </section>
     <section id="vOver" hidden>
+      <div class="winbox" id="winBox" hidden><canvas id="winFx" width="720" height="400"></canvas><img id="winPic" alt=""><div id="winTag"></div><div id="winName"></div></div>
       <h2 id="overTitle">结束</h2>
       <p class="final" id="overLine"></p>
       <p class="sub" id="overNote"></p>
@@ -249,6 +265,7 @@ button,input{font:inherit;color:inherit}
   <button type="button" id="bBoard" data-t="排行榜">排行榜</button>
   <button type="button" id="bStats" data-t="我的战绩">我的战绩</button>
   <button type="button" id="bAch" data-t="成就">成就</button>
+  <button type="button" id="bPets" data-t="宠物仓库">宠物仓库</button>
   <button type="button" id="bTut" data-t="新手教程">新手教程</button>
   <button type="button" id="bMus">音乐：开</button>
   <button type="button" id="bSfx">音效：开</button>
@@ -261,9 +278,9 @@ button,input{font:inherit;color:inherit}
 <script>
 (function(){
 'use strict';
-const VER=30;
+const VER=31;
 const W=360,H=520,PY=62,REST=28,ROUND_TIME=60;
-const EN={"音乐：开":"Music: on","音乐：关":"Music: off","音效：开":"Sound: on","音效：关":"Sound: off","成就":"Achievements","新手教程":"Tutorial","解锁成就：{0}":"Achievement unlocked: {0}","登录后才有成就。":"Log in to see achievements.","只算联机对战。已解锁 {0} / {1}":"Online matches only. Unlocked {0} / {1}","初出茅庐":"First dig","打完 1 局联机对战":"Finish 1 online match","百战老兵":"Veteran","打完 100 局联机对战":"Finish 100 online matches","常胜将军":"Winner","赢 20 局":"Win 20 matches","绝世神偷":"Master thief","从别人钩子上累计偷到 100000":"Steal 100,000 in total from other claws","淘金大亨":"Gold tycoon","累计赚到 1000000":"Earn 1,000,000 in total","一夜暴富":"Overnight fortune","单局拿到 10000 分":"Score 10,000 in one match","甲虫克星":"Beetle hunter","累计抓到 100 只甲虫":"Catch 100 beetles","爆破专家":"Demolition expert","累计炸掉 200 件东西":"Blow up 200 things","冰封王座":"Frozen throne","累计用冰冻 30 次":"Use Freeze 30 times","满载而归":"Full net","一网捞到 5 件以上，做到 10 次":"Net 5 or more things at once, 10 times","倒霉蛋":"Unlucky","累计钩到 20 个骷髅":"Hook 20 skulls","全能矿工":"All-rounder","7 个角色都赢过":"Win with all 7 characters","出钩":"Throw the claw","钩爪会左右摆。摆到想要的方向时点一下屏幕，钩爪就飞出去。":"The claw swings left and right. Tap the screen when it points where you want and it flies out.","值钱的和重的":"Value and weight","钩到的东西拉回来就换成钱。越大越值钱，也越重、拉得越慢。石头又重又不值钱，尽量躲开。":"Whatever you reel in turns into money. Bigger is worth more but heavier and slower. Rocks are heavy and nearly worthless: avoid them.","抢东西":"Stealing","联机时大家抢同一张图。别人正在往回拉的东西，你的钩爪碰到就能抢过来。":"Online, everyone shares one map. Touch something another player is reeling in and you steal it.","道具和技能":"Items and skills","每关结束可以用赚到的钱买道具。每个角色有一个技能，每关能用一次，按钮在画面下方。想知道每个角色的本事，打开「图鉴」。":"After each level you can buy items with your money. Each character has one skill, usable once per level, on the button below the pit. Open the Codex to see what each character does.","上一步":"Back","下一步":"Next","单人练习试试":"Try solo practice","登录":"Log in","用户名":"Username","密码":"Password","2–12 个字，中文、字母、数字都行":"2–12 characters","至少 6 位":"at least 6 characters","注册新账号":"Create account","不登录，单人练习":"Practice solo without logging in","账号":"Account","退出登录":"Log out","规则":"Rules","图鉴":"Codex","排行榜":"Leaderboard","我的战绩":"My record","关闭":"Close","游客":"Guest","{0} · 技能「{1}」":"{0} · skill: {1}","用户名要 2–12 个字，只能用中文、字母、数字和下划线。":"Usernames are 2–12 characters: letters, digits, Chinese or underscore.","密码要 6–64 位。":"Passwords are 6–64 characters.","这个用户名已经有人用了。":"That username is taken.","用户名或密码不对。":"Wrong username or password.","试得太频繁了，过几分钟再来。":"Too many attempts. Try again in a few minutes.","先填用户名和密码。":"Enter a username and password first.","请稍等…":"One moment…","没成功，请再试一次。":"That did not work. Please try again.","连不上服务器，检查网络后再试。":"Can't reach the server. Check your network and try again.","渔夫：钩子飞出去后再点一次屏幕，会在钩子那里撒网。":"Fisher: tap again while the hook is flying to open a net at the hook.","每个角色有一个技能，每关能用一次，按右下角的技能按钮（电脑按 Q）。":"Every character has one skill, usable once per level: tap the skill button at the bottom right (Q on a keyboard).","联机对战要先登录，打完的对局会记进战绩和排行榜；单人练习不记。":"Log in to play online. Finished online matches go into your record and the leaderboard; solo practice does not.","角色":"Character","矿里的东西":"In the pit","会左右爬":"crawls left and right","很重":"very heavy","钩到会炸掉周围的东西":"blows up what is around it","土拨鼠":"Marmot","会左右跑，身上带一个随机道具":"runs left and right, carries a random item","钩到会扎手，麻 2 秒":"pricks you: numb for 2 s","红宝石":"Ruby","宝箱":"Chest","骷髅":"Skull","皇冠":"Crown","化石":"Fossil","紫水晶":"Amethyst","第 4 关起":"from level 4","第 4 关起，很重":"from level 4, very heavy","第 6 关起":"from level 6","第 6 关起，极重":"from level 6, extremely heavy","登录后才有战绩。":"Log in to see your record.","正在读取…":"Loading…","读取失败，请重新登录。":"Could not load. Please log in again.","{0}：{1} 场，赢 {2} 场，胜率 {3}，最高 {4} 分":"{0}: {1} played, {2} won, win rate {3}, best {4}","各角色":"By character","场":"Played","赢":"Won","胜率":"Win rate","最高分":"Best","最近 10 局":"Last 10 matches","名次":"Place","分数":"Score","没赢":"Not won","全部":"All","玩家":"Player","还没有记录，打完一局联机对战就有了。":"No records yet. Finish an online match to get on the board.","力气小，拉东西慢 25%。但钩子甩得慢，自带瞄准线，钩子也比别人大 20%，更容易碰到东西。":"Weak: pulls 25% slower. But her hook swings slowly, has a built-in aim line, and is 20% bigger so it touches things more easily.","30 秒内钩子只抓甲虫、穿过其他东西，甲虫收益 ×8。再点一次技能按钮可以提前结束。":"For 30 s the hook only grabs beetles and passes through everything else; beetles pay ×8. Tap the skill button again to end it early.","钩子飞出去后再点一次，会在钩子那里撒开一张网，把网里的东西一起拉回来。钩子甩得快 25%。":"Tap again while the hook is flying to open a net at the hook and haul back everything inside it. Hook swings 25% faster.","大网":"Big net","下一张网大一倍，网里的东西只有小偷能抢走。":"Your next net is twice as big, and only a Thief can steal what is in it.","大网已就绪":"Big net ready","{0} {1} 秒 · 点此结束":"{0} {1}s · tap to end","网住 {0} 件":"Netted {0}","空网":"Empty net","夺金矿坑": "Gold Rush Pit", "进房间": "Join a room", "昵称": "Nickname", "房间号": "Room code", "和朋友约好的字母或数字": "letters or digits you agreed on", "选一个角色": "Pick a character", "进入房间": "Enter room", "先单人练习": "Practice solo first", "单人练习": "Solo practice", "换房间": "Change room", "打几关": "Levels", "知道了": "OK", "矿工": "Miner", "矿友": "Player", "练习": "practice", "钩爪摆到想要的方向时点一下屏幕（电脑按空格）。最多 4 个人抢同一张地图，被别人钩走的就没了。别人正往回拉的东西，你的钩爪碰到就能抢过来。越重的拉得越慢。一局可以选 3、5 或 9 关，每关之间可以用赚到的钱买道具，最后比谁剩的钱多。": "Tap the screen (or press Space) when the claw points where you want. Up to 4 players share one map, and whatever someone else hooks is gone. If your claw touches something another player is reeling in, you steal it. Heavier things come up slower. A match is 3, 5 or 9 levels, with a shop between levels. Whoever has the most money at the end wins.", "小 / 中 / 大金块": "Gold: small / mid / big", "钻石": "Diamond", "背宝石的甲虫": "Beetle carrying a gem", "神秘袋": "Mystery bag", "石头": "Rock", "炸药桶": "TNT barrel", "炸掉周围": "blows up nearby", "红宝石（第 4 关起）": "Ruby (level 4+)", "宝箱（第 4 关起，很重）": "Chest (level 4+, heavy)", "骷髅（第 4 关起）": "Skull (level 4+)", "皇冠（第 6 关起）": "Crown (level 6+)", "化石（第 6 关起，极重）": "Fossil (level 6+, very heavy)", "紫水晶（第 6 关起）": "Amethyst (level 6+)", "大力士": "Strongman", "力气大，拉东西快 60%。但钩子甩得快，不好瞄。": "Strong: reels 60% faster. But the claw swings fast and is hard to aim.", "公主小妹": "Little Princess", "力气小，拉东西慢 25%。但钩子甩得慢，自带瞄准线。": "Weak: reels 25% slower. But the claw swings slowly and she has a built-in aim line.", "埃及法老": "Pharaoh", "力气和甩钩速度都普通。抓到甲虫收益 ×5。": "Average strength and swing. Beetles pay ×5.", "小偷": "Thief", "从别人钩子上抢来的东西多卖 50%。自己从地里钩的少卖 20%。": "Things stolen from another claw sell for 50% more. Things he digs up himself sell for 20% less.", "爆破工": "Blaster", "每关白送 1 个炸药；碰到炸药桶不会炸，还能当 100 块拉回来。拉东西慢 15%。": "One free dynamite each level. TNT barrels don't explode on him and reel in for 100. Reels 15% slower.", "渔夫": "Fisher", "放钩后按住不松手，钩子会穿过第一件东西去抓后面的。钩子甩得快 25%。": "Keep holding after you fire and the claw passes through the first thing to grab what is behind it. Claw swings 25% faster.", "赌徒": "Gambler", "神秘袋价值 ×3。其他东西每次按 0.5 到 1.5 倍随机卖。": "Mystery bags pay ×3. Everything else sells for a random 0.5× to 1.5×.", "{0}：{1}": "{0}: {1}", "炸药": "Dynamite", "拉错东西时炸掉它，钩爪马上收回。用不完可以留着": "Blow up what you are reeling in so the claw returns at once. Unused ones carry over", "冰冻": "Freeze", "对战时按下，其他人的钩爪全部冻住 3 秒。每次进商店只能买一个": "Freezes everyone else's claw for 3 seconds. One per shop visit", "大力药水": "Strength potion", "下一关拉东西的速度翻倍，大金块和石头最明显": "Reel twice as fast next level. Best on big gold and rocks", "鉴宝镜": "Jeweller's lens", "下一关钻石、红宝石、水晶和甲虫多卖 50%": "Diamonds, rubies, amethysts and beetles sell for 50% more next level", "幸运草": "Lucky clover", "下一关神秘袋价值翻倍": "Mystery bags pay double next level", "瞄准尺": "Aim guide", "下一关钩爪前方画出一条引线": "Shows a guide line in front of your claw next level", "{0}（你）": "{0} (you)", "你": "You", "等待对手": "Waiting for players", "2–4 人对战": "2–4 players", " · 第 {0}/{1} 关": " · Level {0}/{1}", "房间 {0}": "Room {0}", "炸药 ×{0}": "Dynamite ×{0}", "冰冻 ×{0}": "Freeze ×{0}", "房间已被占用，请换个房间": "This room is in a game. Please use another room.", "房间里的人": "someone in the room", "你被 {0} 请出了房间。": "{0} removed you from the room.", "第 {0} 关结束": "Level {0} done", "本关赚了 {0}，你现在有 {1}。这次随机上架 3 样。": "You earned {0} this level and now have {1}. Three random items are on sale.", "本关赚了 {0}，你现在有 {1}。这次随机上架 3 样，大家的货和价格一样。": "You earned {0} this level and now have {1}. Three random items are on sale, the same for everyone.", "已满": "Full", "已买": "Bought", "买{0}，{1}": "Buy {0} for {1}", "已准备 · 点击取消": "Ready · tap to cancel", "准备第 {0} 关": "Ready for level {0}", "准备": "Ready", "按钮上的数字是价格，钱不够的买不了。": "The number on each button is the price.", "其他人都已经离开，准备后你可以自己打完。": "Everyone else has left. Ready up to finish on your own.", "已准备": "ready", "未准备": "not ready", "你：{0}": "You: {0}", " ｜ {0}（{1}）：{2}": " | {0} ({1}): {2}", "。所有人都准备好才会一起进下一关。": ". The next level starts when everyone is ready.", "踢出": "Kick", "把 {0} 踢出房间": "Kick {0} out of the room", "未连接": "offline", "进不去": "can't join", "连接中": "connecting", "空位": "Empty seat", "最多 4 人": "up to 4", "还在看结算": "viewing results", "连不上联机服务。换个网络或关掉代理后点「换房间」重新进一次，也可以先单人练习。": "Can't reach the online service. Switch network or turn off your proxy, then tap Change room to retry. You can also practice solo.", "这个房间已经满 4 个人了，换个房间号再进。": "This room already has 4 players. Try another room code.", "正在连接联机服务…": "Connecting…", "让朋友打开同一个链接，输入房间号 {0}。2 到 4 个人都能开。": "Ask friends to open the same link and enter room code {0}. 2 to 4 players can start.", "等房间里其他人都点准备，就会一起倒数开局。": "Waiting for everyone else to ready up.", "房间里的人都点准备后，一起倒数开局。": "The countdown starts once everyone is ready.", "版本 {0}": "version {0}", "旧版": "an old version", "有人的页面版本不一样（你是版本 {0}，{1} 是{2}）。版本低的一方关掉页面重新打开，再进房间。": "Page versions differ (you have version {0}, {1} has {2}). Whoever is behind should close and reopen the page, then rejoin.", "房主": "the host", " 这一局打 {0} 关，由 {1} 决定。": " This match is {0} levels, chosen by {1}.", "并列第一": "Tied for first", "你赢了": "You win", "你是第 {0} 名": "You placed #{0}", "还有人差一点点没打完，钱数可能再变。": "Someone is still finishing; totals may change.", "{0} 关打完，按剩下的钱排名。": "{0} levels done. Ranked by money left.", "再来一局": "Play again", "练习结束": "Practice over", "{0} 关打完，剩 {1}": "{0} levels done, {1} left", "回房间就能和朋友对战。": "Go back to the room to play with friends.", "进房间就能和朋友对战。": "Join a room to play with friends.", "再练一局": "Practice again", "回房间": "Back to room", "冻住": "Frozen", "轰": "Boom", "先填一个房间号，比如 8888": "Enter a room code first, e.g. 8888", "被抢走了": "Stolen!", "穿过": "Through", "抢到了": "Got it!", "炸": "TNT", "·冻": "·ice", " · 冻住": " · frozen", "被冻住 {0} 秒": "Frozen {0}s", "大力": "Strength", "鉴宝": "Lens", "幸运": "Lucky", "瞄准": "Aim", "本关生效：{0}": "Active: {0}", "第 {0} 关": "Level {0}", "第 {0} 关 · 金色的钩爪是你": "Level {0} · the gold claw is you", "版本 {0}。一起玩的人版本要一样。": "Version {0}. Everyone playing together needs the same version.", "喊话": "Taunt", "延迟 {0} 毫秒": "ping {0} ms", "蛮力": "Brute force", "20 秒内拉东西快 3 倍，别人抢不走你钩上的东西。": "For 20s you reel 3× faster and nobody can steal from your claw.", "征税": "Royal tax", "30 秒内，其他男性角色每赚一笔，20% 归你（2v2 里只收对方的）。": "For 30s you take 20% of everything the male characters earn (only the other team in 2v2).", "圣甲虫": "Sacred scarab", "30 秒内钩子只抓甲虫、穿过其他东西，甲虫收益 ×8。": "For 30s your claw passes through everything except beetles, and beetles pay ×8.", "妙手": "Light fingers", "发动后第一次从别人钩子上偷到东西时，再随机偷走对方一个道具；对方没有道具就偷走他 30% 的钱。": "After you activate it, your first steal from someone's claw also takes one random item from them, or 30% of their money if they have none.", "连环爆": "Chain blast", "引爆场上所有炸药桶，炸掉的东西按半价算给你。": "Detonates every TNT barrel on the map. You get half the value of what is destroyed.", "撒网": "Cast net", "下一钩会把碰到的前 2 件东西直接收走，再钩住第 3 件。": "Your next throw pockets the first 2 things it touches, then hooks the third.", "梭哈": "All in", "接下来拉上来的 3 件东西，每件一半机会卖 3 倍，一半机会一分不值。": "Each of your next 3 catches has a 50% chance to sell for 3× and a 50% chance to be worth nothing.", "技能：{0}": "Skill: {0}", "{0} {1} 秒": "{0} {1}s", "{0}（已用）": "{0} (used)", "{0}：{1}。{2} 技能「{3}」：{4}每关一次。": "{0}: {1} {2}Skill \"{3}\": {4} Once per level.", "技能「{0}」：{1}每关一次。": "Skill \"{0}\": {1} Once per level.", "上贡 -{0}": "Tax -{0}", "税 +{0}": "Tax +{0}", "道具被偷了": "An item was stolen from you", "被偷走 {0}": "Robbed of {0}", "偷到 {0}": "Stole {0}", "偷到道具": "Stole an item", "网住 +{0}": "Netted +{0}", "赌赢 ×3": "Won ×3", "赌输了": "Lost the bet", "连环爆 +{0}": "Chain blast +{0}", "妙手已就绪": "Light fingers ready", "撒网已就绪": "Net ready", "梭哈 ×{0}": "All in ×{0}", "千里眼": "Far sight", "下一关能看到每个神秘袋里有多少钱，还有土拨鼠带的是什么道具": "Next level you can see how much each mystery bag holds and what each groundhog carries", "扎手": "Ouch", "手麻了 {0} 秒": "Numb for {0}s", "土拨鼠（带一个随机道具）": "Groundhog (carries a random item)", "金蟾（一跳一跳）": "Golden toad (hops)", "蝙蝠（飞得快）": "Bat (fast)", "刺猬": "Hedgehog", "扎手，麻 2 秒": "pricks, numb 2s", "60 + 道具": "60 + item", "模式": "Mode", "混战": "Free-for-all", "2v2 组队": "2v2 teams", "我方": "Our team", "对方": "Their team", "A 队": "Team A", "B 队": "Team B", "2v2 需要 2 个或 4 个人：按进房间的顺序，前一半是 A 队，后一半是 B 队。": "2v2 needs 2 or 4 players. In joining order, the first half is Team A and the rest is Team B.", "你们赢了": "Your team wins", "你们输了": "Your team lost", "平局": "Draw", "{0} 赢了": "{0} wins", "{0}：{1}（{2}）": "{0}: {1} ({2})", "2v2 组队：4 个人自己选红队或蓝队，每队一个人在上面、一个人在下面，斜对角站位，共用中间的矿，按两队的总钱数定输赢。队友正在拉的东西你也可以用钩爪接过来，小偷接队友的东西卖双倍。冰冻只冻对方的队。只有 2 个人时按混战的规则打。": "2v2 teams: four players each pick Red or Blue. Each team has one player on top and one at the bottom, on opposite corners, and everyone shares the ore in the middle. The team with more money in total wins. You can take over what a teammate is reeling in, and a Thief who takes a teammate's catch sells it for double. Freeze only hits the other team. With only 2 players it plays like free-for-all.", "红队": "Red", "蓝队": "Blue", "我的队伍": "My team", "我方 · {0}": "Us · {0}", "对方 · {0}": "Them · {0}", "只有 2 个人时按混战的规则 1 对 1。": "With only 2 players this plays as a 1v1 free-for-all.", "2v2 要 4 个人，红蓝各 2 人。现在红队 {0} 人，蓝队 {1} 人。": "2v2 needs 4 players, 2 Red and 2 Blue. Right now Red has {0} and Blue has {1}.", "观战中": "Spectating", "观战中 · 选手们在商店": "Spectating · players are in the shop", "退出观战": "Stop watching", "对局结束": "Match over", "对局已结束，进房间就能参加下一局。": "The match is over. Enter the room to join the next one.", "这个房间正在对局，你先观战，结束后可以加入下一局。": "A match is in progress in this room. You are watching for now and can join the next one when it ends.", "已回到对局。": "You are back in the match.", "退出练习": "Quit practice", "你的钩子也太准了": "Wow, such great aim", "就这？": "Is that all?", "谢谢你的金子": "Thanks for the gold", "石头好吃吗": "Enjoying your rocks?", "慢慢拉，不急": "Take your time", "手滑了吧": "Butterfingers!", "这块是我的": "That one's mine", "承让承让": "Too easy"};
+const EN={"在线：{0}":"Online: {0}","现在没有别的人在线":"Nobody else is online right now","在线的人":"Online","没有别的人在线，把房间号发给朋友吧":"Nobody else is online. Send the room code to a friend.","对局中":"in a match","在别的房间":"in another room","空闲":"idle","已邀请":"Invited","邀请":"Invite","接受":"Accept","忽略":"Ignore","{0} 邀请你进房间「{1}」。":"{0} invites you to room \"{1}\".","金币 {0}":"{0} coins","金币库 +{0}":"Coin bank +{0}","抓到圣诞麋鹿！":"Christmas reindeer caught!","圣诞麋鹿进了你的宠物仓库":"The Christmas reindeer is now in your pet barn","宠物仓库":"Pet barn","登录后才有宠物仓库。":"Log in to see your pet barn.","金币库：{0}。每关打完，这一关收入的 1% 会存进来。":"Coin bank: {0}. After each level, 1% of what you earned in it is saved here.","圣诞麋鹿":"Christmas reindeer","圣诞限定宠物":"Christmas-only pet","还没抓到。它偶尔会从矿里斜着跑过去，只跑一趟，钩住就归你。":"Not caught yet. Once in a while it runs diagonally across the pit, one time only. Hook it and it's yours.","胜利":"Winner","音乐：开":"Music: on","音乐：关":"Music: off","音效：开":"Sound: on","音效：关":"Sound: off","成就":"Achievements","新手教程":"Tutorial","解锁成就：{0}":"Achievement unlocked: {0}","登录后才有成就。":"Log in to see achievements.","只算联机对战。已解锁 {0} / {1}":"Online matches only. Unlocked {0} / {1}","初出茅庐":"First dig","打完 1 局联机对战":"Finish 1 online match","百战老兵":"Veteran","打完 100 局联机对战":"Finish 100 online matches","常胜将军":"Winner","赢 20 局":"Win 20 matches","绝世神偷":"Master thief","从别人钩子上累计偷到 100000":"Steal 100,000 in total from other claws","淘金大亨":"Gold tycoon","累计赚到 1000000":"Earn 1,000,000 in total","一夜暴富":"Overnight fortune","单局拿到 10000 分":"Score 10,000 in one match","甲虫克星":"Beetle hunter","累计抓到 100 只甲虫":"Catch 100 beetles","爆破专家":"Demolition expert","累计炸掉 200 件东西":"Blow up 200 things","冰封王座":"Frozen throne","累计用冰冻 30 次":"Use Freeze 30 times","满载而归":"Full net","一网捞到 5 件以上，做到 10 次":"Net 5 or more things at once, 10 times","倒霉蛋":"Unlucky","累计钩到 20 个骷髅":"Hook 20 skulls","全能矿工":"All-rounder","7 个角色都赢过":"Win with all 7 characters","出钩":"Throw the claw","钩爪会左右摆。摆到想要的方向时点一下屏幕，钩爪就飞出去。":"The claw swings left and right. Tap the screen when it points where you want and it flies out.","值钱的和重的":"Value and weight","钩到的东西拉回来就换成钱。越大越值钱，也越重、拉得越慢。石头又重又不值钱，尽量躲开。":"Whatever you reel in turns into money. Bigger is worth more but heavier and slower. Rocks are heavy and nearly worthless: avoid them.","抢东西":"Stealing","联机时大家抢同一张图。别人正在往回拉的东西，你的钩爪碰到就能抢过来。":"Online, everyone shares one map. Touch something another player is reeling in and you steal it.","道具和技能":"Items and skills","每关结束可以用赚到的钱买道具。每个角色有一个技能，每关能用一次，按钮在画面下方。想知道每个角色的本事，打开「图鉴」。":"After each level you can buy items with your money. Each character has one skill, usable once per level, on the button below the pit. Open the Codex to see what each character does.","上一步":"Back","下一步":"Next","单人练习试试":"Try solo practice","登录":"Log in","用户名":"Username","密码":"Password","2–12 个字，中文、字母、数字都行":"2–12 characters","至少 6 位":"at least 6 characters","注册新账号":"Create account","不登录，单人练习":"Practice solo without logging in","账号":"Account","退出登录":"Log out","规则":"Rules","图鉴":"Codex","排行榜":"Leaderboard","我的战绩":"My record","关闭":"Close","游客":"Guest","{0} · 技能「{1}」":"{0} · skill: {1}","用户名要 2–12 个字，只能用中文、字母、数字和下划线。":"Usernames are 2–12 characters: letters, digits, Chinese or underscore.","密码要 6–64 位。":"Passwords are 6–64 characters.","这个用户名已经有人用了。":"That username is taken.","用户名或密码不对。":"Wrong username or password.","试得太频繁了，过几分钟再来。":"Too many attempts. Try again in a few minutes.","先填用户名和密码。":"Enter a username and password first.","请稍等…":"One moment…","没成功，请再试一次。":"That did not work. Please try again.","连不上服务器，检查网络后再试。":"Can't reach the server. Check your network and try again.","渔夫：钩子飞出去后再点一次屏幕，会在钩子那里撒网。":"Fisher: tap again while the hook is flying to open a net at the hook.","每个角色有一个技能，每关能用一次，按右下角的技能按钮（电脑按 Q）。":"Every character has one skill, usable once per level: tap the skill button at the bottom right (Q on a keyboard).","联机对战要先登录，打完的对局会记进战绩和排行榜；单人练习不记。":"Log in to play online. Finished online matches go into your record and the leaderboard; solo practice does not.","角色":"Character","矿里的东西":"In the pit","会左右爬":"crawls left and right","很重":"very heavy","钩到会炸掉周围的东西":"blows up what is around it","土拨鼠":"Marmot","会左右跑，身上带一个随机道具":"runs left and right, carries a random item","钩到会扎手，麻 2 秒":"pricks you: numb for 2 s","红宝石":"Ruby","宝箱":"Chest","骷髅":"Skull","皇冠":"Crown","化石":"Fossil","紫水晶":"Amethyst","第 4 关起":"from level 4","第 4 关起，很重":"from level 4, very heavy","第 6 关起":"from level 6","第 6 关起，极重":"from level 6, extremely heavy","登录后才有战绩。":"Log in to see your record.","正在读取…":"Loading…","读取失败，请重新登录。":"Could not load. Please log in again.","{0}：{1} 场，赢 {2} 场，胜率 {3}，最高 {4} 分":"{0}: {1} played, {2} won, win rate {3}, best {4}","各角色":"By character","场":"Played","赢":"Won","胜率":"Win rate","最高分":"Best","最近 10 局":"Last 10 matches","名次":"Place","分数":"Score","没赢":"Not won","全部":"All","玩家":"Player","还没有记录，打完一局联机对战就有了。":"No records yet. Finish an online match to get on the board.","力气小，拉东西慢 25%。但钩子甩得慢，自带瞄准线，钩子也比别人大 20%，更容易碰到东西。":"Weak: pulls 25% slower. But her hook swings slowly, has a built-in aim line, and is 20% bigger so it touches things more easily.","30 秒内钩子只抓甲虫、穿过其他东西，甲虫收益 ×8。再点一次技能按钮可以提前结束。":"For 30 s the hook only grabs beetles and passes through everything else; beetles pay ×8. Tap the skill button again to end it early.","钩子飞出去后再点一次，会在钩子那里撒开一张网，把网里的东西一起拉回来。钩子甩得快 25%。":"Tap again while the hook is flying to open a net at the hook and haul back everything inside it. Hook swings 25% faster.","大网":"Big net","下一张网大一倍，网里的东西只有小偷能抢走。":"Your next net is twice as big, and only a Thief can steal what is in it.","大网已就绪":"Big net ready","{0} {1} 秒 · 点此结束":"{0} {1}s · tap to end","网住 {0} 件":"Netted {0}","空网":"Empty net","夺金矿坑": "Gold Rush Pit", "进房间": "Join a room", "昵称": "Nickname", "房间号": "Room code", "和朋友约好的字母或数字": "letters or digits you agreed on", "选一个角色": "Pick a character", "进入房间": "Enter room", "先单人练习": "Practice solo first", "单人练习": "Solo practice", "换房间": "Change room", "打几关": "Levels", "知道了": "OK", "矿工": "Miner", "矿友": "Player", "练习": "practice", "钩爪摆到想要的方向时点一下屏幕（电脑按空格）。最多 4 个人抢同一张地图，被别人钩走的就没了。别人正往回拉的东西，你的钩爪碰到就能抢过来。越重的拉得越慢。一局可以选 3、5 或 9 关，每关之间可以用赚到的钱买道具，最后比谁剩的钱多。": "Tap the screen (or press Space) when the claw points where you want. Up to 4 players share one map, and whatever someone else hooks is gone. If your claw touches something another player is reeling in, you steal it. Heavier things come up slower. A match is 3, 5 or 9 levels, with a shop between levels. Whoever has the most money at the end wins.", "小 / 中 / 大金块": "Gold: small / mid / big", "钻石": "Diamond", "背宝石的甲虫": "Beetle carrying a gem", "神秘袋": "Mystery bag", "石头": "Rock", "炸药桶": "TNT barrel", "炸掉周围": "blows up nearby", "红宝石（第 4 关起）": "Ruby (level 4+)", "宝箱（第 4 关起，很重）": "Chest (level 4+, heavy)", "骷髅（第 4 关起）": "Skull (level 4+)", "皇冠（第 6 关起）": "Crown (level 6+)", "化石（第 6 关起，极重）": "Fossil (level 6+, very heavy)", "紫水晶（第 6 关起）": "Amethyst (level 6+)", "大力士": "Strongman", "力气大，拉东西快 60%。但钩子甩得快，不好瞄。": "Strong: reels 60% faster. But the claw swings fast and is hard to aim.", "公主小妹": "Little Princess", "力气小，拉东西慢 25%。但钩子甩得慢，自带瞄准线。": "Weak: reels 25% slower. But the claw swings slowly and she has a built-in aim line.", "埃及法老": "Pharaoh", "力气和甩钩速度都普通。抓到甲虫收益 ×5。": "Average strength and swing. Beetles pay ×5.", "小偷": "Thief", "从别人钩子上抢来的东西多卖 50%。自己从地里钩的少卖 20%。": "Things stolen from another claw sell for 50% more. Things he digs up himself sell for 20% less.", "爆破工": "Blaster", "每关白送 1 个炸药；碰到炸药桶不会炸，还能当 100 块拉回来。拉东西慢 15%。": "One free dynamite each level. TNT barrels don't explode on him and reel in for 100. Reels 15% slower.", "渔夫": "Fisher", "放钩后按住不松手，钩子会穿过第一件东西去抓后面的。钩子甩得快 25%。": "Keep holding after you fire and the claw passes through the first thing to grab what is behind it. Claw swings 25% faster.", "赌徒": "Gambler", "神秘袋价值 ×3。其他东西每次按 0.5 到 1.5 倍随机卖。": "Mystery bags pay ×3. Everything else sells for a random 0.5× to 1.5×.", "{0}：{1}": "{0}: {1}", "炸药": "Dynamite", "拉错东西时炸掉它，钩爪马上收回。用不完可以留着": "Blow up what you are reeling in so the claw returns at once. Unused ones carry over", "冰冻": "Freeze", "对战时按下，其他人的钩爪全部冻住 3 秒。每次进商店只能买一个": "Freezes everyone else's claw for 3 seconds. One per shop visit", "大力药水": "Strength potion", "下一关拉东西的速度翻倍，大金块和石头最明显": "Reel twice as fast next level. Best on big gold and rocks", "鉴宝镜": "Jeweller's lens", "下一关钻石、红宝石、水晶和甲虫多卖 50%": "Diamonds, rubies, amethysts and beetles sell for 50% more next level", "幸运草": "Lucky clover", "下一关神秘袋价值翻倍": "Mystery bags pay double next level", "瞄准尺": "Aim guide", "下一关钩爪前方画出一条引线": "Shows a guide line in front of your claw next level", "{0}（你）": "{0} (you)", "你": "You", "等待对手": "Waiting for players", "2–4 人对战": "2–4 players", " · 第 {0}/{1} 关": " · Level {0}/{1}", "房间 {0}": "Room {0}", "炸药 ×{0}": "Dynamite ×{0}", "冰冻 ×{0}": "Freeze ×{0}", "房间已被占用，请换个房间": "This room is in a game. Please use another room.", "房间里的人": "someone in the room", "你被 {0} 请出了房间。": "{0} removed you from the room.", "第 {0} 关结束": "Level {0} done", "本关赚了 {0}，你现在有 {1}。这次随机上架 3 样。": "You earned {0} this level and now have {1}. Three random items are on sale.", "本关赚了 {0}，你现在有 {1}。这次随机上架 3 样，大家的货和价格一样。": "You earned {0} this level and now have {1}. Three random items are on sale, the same for everyone.", "已满": "Full", "已买": "Bought", "买{0}，{1}": "Buy {0} for {1}", "已准备 · 点击取消": "Ready · tap to cancel", "准备第 {0} 关": "Ready for level {0}", "准备": "Ready", "按钮上的数字是价格，钱不够的买不了。": "The number on each button is the price.", "其他人都已经离开，准备后你可以自己打完。": "Everyone else has left. Ready up to finish on your own.", "已准备": "ready", "未准备": "not ready", "你：{0}": "You: {0}", " ｜ {0}（{1}）：{2}": " | {0} ({1}): {2}", "。所有人都准备好才会一起进下一关。": ". The next level starts when everyone is ready.", "踢出": "Kick", "把 {0} 踢出房间": "Kick {0} out of the room", "未连接": "offline", "进不去": "can't join", "连接中": "connecting", "空位": "Empty seat", "最多 4 人": "up to 4", "还在看结算": "viewing results", "连不上联机服务。换个网络或关掉代理后点「换房间」重新进一次，也可以先单人练习。": "Can't reach the online service. Switch network or turn off your proxy, then tap Change room to retry. You can also practice solo.", "这个房间已经满 4 个人了，换个房间号再进。": "This room already has 4 players. Try another room code.", "正在连接联机服务…": "Connecting…", "让朋友打开同一个链接，输入房间号 {0}。2 到 4 个人都能开。": "Ask friends to open the same link and enter room code {0}. 2 to 4 players can start.", "等房间里其他人都点准备，就会一起倒数开局。": "Waiting for everyone else to ready up.", "房间里的人都点准备后，一起倒数开局。": "The countdown starts once everyone is ready.", "版本 {0}": "version {0}", "旧版": "an old version", "有人的页面版本不一样（你是版本 {0}，{1} 是{2}）。版本低的一方关掉页面重新打开，再进房间。": "Page versions differ (you have version {0}, {1} has {2}). Whoever is behind should close and reopen the page, then rejoin.", "房主": "the host", " 这一局打 {0} 关，由 {1} 决定。": " This match is {0} levels, chosen by {1}.", "并列第一": "Tied for first", "你赢了": "You win", "你是第 {0} 名": "You placed #{0}", "还有人差一点点没打完，钱数可能再变。": "Someone is still finishing; totals may change.", "{0} 关打完，按剩下的钱排名。": "{0} levels done. Ranked by money left.", "再来一局": "Play again", "练习结束": "Practice over", "{0} 关打完，剩 {1}": "{0} levels done, {1} left", "回房间就能和朋友对战。": "Go back to the room to play with friends.", "进房间就能和朋友对战。": "Join a room to play with friends.", "再练一局": "Practice again", "回房间": "Back to room", "冻住": "Frozen", "轰": "Boom", "先填一个房间号，比如 8888": "Enter a room code first, e.g. 8888", "被抢走了": "Stolen!", "穿过": "Through", "抢到了": "Got it!", "炸": "TNT", "·冻": "·ice", " · 冻住": " · frozen", "被冻住 {0} 秒": "Frozen {0}s", "大力": "Strength", "鉴宝": "Lens", "幸运": "Lucky", "瞄准": "Aim", "本关生效：{0}": "Active: {0}", "第 {0} 关": "Level {0}", "第 {0} 关 · 金色的钩爪是你": "Level {0} · the gold claw is you", "版本 {0}。一起玩的人版本要一样。": "Version {0}. Everyone playing together needs the same version.", "喊话": "Taunt", "延迟 {0} 毫秒": "ping {0} ms", "蛮力": "Brute force", "20 秒内拉东西快 3 倍，别人抢不走你钩上的东西。": "For 20s you reel 3× faster and nobody can steal from your claw.", "征税": "Royal tax", "30 秒内，其他男性角色每赚一笔，20% 归你（2v2 里只收对方的）。": "For 30s you take 20% of everything the male characters earn (only the other team in 2v2).", "圣甲虫": "Sacred scarab", "30 秒内钩子只抓甲虫、穿过其他东西，甲虫收益 ×8。": "For 30s your claw passes through everything except beetles, and beetles pay ×8.", "妙手": "Light fingers", "发动后第一次从别人钩子上偷到东西时，再随机偷走对方一个道具；对方没有道具就偷走他 30% 的钱。": "After you activate it, your first steal from someone's claw also takes one random item from them, or 30% of their money if they have none.", "连环爆": "Chain blast", "引爆场上所有炸药桶，炸掉的东西按半价算给你。": "Detonates every TNT barrel on the map. You get half the value of what is destroyed.", "撒网": "Cast net", "下一钩会把碰到的前 2 件东西直接收走，再钩住第 3 件。": "Your next throw pockets the first 2 things it touches, then hooks the third.", "梭哈": "All in", "接下来拉上来的 3 件东西，每件一半机会卖 3 倍，一半机会一分不值。": "Each of your next 3 catches has a 50% chance to sell for 3× and a 50% chance to be worth nothing.", "技能：{0}": "Skill: {0}", "{0} {1} 秒": "{0} {1}s", "{0}（已用）": "{0} (used)", "{0}：{1}。{2} 技能「{3}」：{4}每关一次。": "{0}: {1} {2}Skill \"{3}\": {4} Once per level.", "技能「{0}」：{1}每关一次。": "Skill \"{0}\": {1} Once per level.", "上贡 -{0}": "Tax -{0}", "税 +{0}": "Tax +{0}", "道具被偷了": "An item was stolen from you", "被偷走 {0}": "Robbed of {0}", "偷到 {0}": "Stole {0}", "偷到道具": "Stole an item", "网住 +{0}": "Netted +{0}", "赌赢 ×3": "Won ×3", "赌输了": "Lost the bet", "连环爆 +{0}": "Chain blast +{0}", "妙手已就绪": "Light fingers ready", "撒网已就绪": "Net ready", "梭哈 ×{0}": "All in ×{0}", "千里眼": "Far sight", "下一关能看到每个神秘袋里有多少钱，还有土拨鼠带的是什么道具": "Next level you can see how much each mystery bag holds and what each groundhog carries", "扎手": "Ouch", "手麻了 {0} 秒": "Numb for {0}s", "土拨鼠（带一个随机道具）": "Groundhog (carries a random item)", "金蟾（一跳一跳）": "Golden toad (hops)", "蝙蝠（飞得快）": "Bat (fast)", "刺猬": "Hedgehog", "扎手，麻 2 秒": "pricks, numb 2s", "60 + 道具": "60 + item", "模式": "Mode", "混战": "Free-for-all", "2v2 组队": "2v2 teams", "我方": "Our team", "对方": "Their team", "A 队": "Team A", "B 队": "Team B", "2v2 需要 2 个或 4 个人：按进房间的顺序，前一半是 A 队，后一半是 B 队。": "2v2 needs 2 or 4 players. In joining order, the first half is Team A and the rest is Team B.", "你们赢了": "Your team wins", "你们输了": "Your team lost", "平局": "Draw", "{0} 赢了": "{0} wins", "{0}：{1}（{2}）": "{0}: {1} ({2})", "2v2 组队：4 个人自己选红队或蓝队，每队一个人在上面、一个人在下面，斜对角站位，共用中间的矿，按两队的总钱数定输赢。队友正在拉的东西你也可以用钩爪接过来，小偷接队友的东西卖双倍。冰冻只冻对方的队。只有 2 个人时按混战的规则打。": "2v2 teams: four players each pick Red or Blue. Each team has one player on top and one at the bottom, on opposite corners, and everyone shares the ore in the middle. The team with more money in total wins. You can take over what a teammate is reeling in, and a Thief who takes a teammate's catch sells it for double. Freeze only hits the other team. With only 2 players it plays like free-for-all.", "红队": "Red", "蓝队": "Blue", "我的队伍": "My team", "我方 · {0}": "Us · {0}", "对方 · {0}": "Them · {0}", "只有 2 个人时按混战的规则 1 对 1。": "With only 2 players this plays as a 1v1 free-for-all.", "2v2 要 4 个人，红蓝各 2 人。现在红队 {0} 人，蓝队 {1} 人。": "2v2 needs 4 players, 2 Red and 2 Blue. Right now Red has {0} and Blue has {1}.", "观战中": "Spectating", "观战中 · 选手们在商店": "Spectating · players are in the shop", "退出观战": "Stop watching", "对局结束": "Match over", "对局已结束，进房间就能参加下一局。": "The match is over. Enter the room to join the next one.", "这个房间正在对局，你先观战，结束后可以加入下一局。": "A match is in progress in this room. You are watching for now and can join the next one when it ends.", "已回到对局。": "You are back in the match.", "退出练习": "Quit practice", "你的钩子也太准了": "Wow, such great aim", "就这？": "Is that all?", "谢谢你的金子": "Thanks for the gold", "石头好吃吗": "Enjoying your rocks?", "慢慢拉，不急": "Take your time", "手滑了吧": "Butterfingers!", "这块是我的": "That one's mine", "承让承让": "Too easy"};
 const TAUNTS=["你的钩子也太准了", "就这？", "谢谢你的金子", "石头好吃吗", "慢慢拉，不急", "手滑了吧", "这块是我的", "承让承让"];
 let lang='zh';
 try{const sv=JSON.parse(localStorage.getItem('duojin')||'{}').lang;lang=sv==='en'||sv==='zh'?sv:(/^zh/i.test(navigator.language||'zh')?'zh':'en')}catch(e){}
@@ -416,6 +433,12 @@ function giftOf(it){const g=GIFTS[(it.gift|0)%GIFTS.length];return g==='ice'&&mo
 function makeItems(seed,lv){
   const its=genLevel(seed,lv,isTeam());
   if(isTeam()&&viewRow()===1)for(const it of its){it.y0=H-it.y0;it.y=it.y0;it.fl=-(it.fl||1)}
+  /* 宠物：这一局出不出、在哪一关出、怎么走，全由房间号和对局号算出来，所以每个人看到的一样 */
+  const base=seed.slice(0,seed.lastIndexOf('#'));
+  if(mode==='duo'&&hash(base+'#pet')%1000<PET_RATE&&1+hash(base+'#petlv')%Math.max(1,levels)===lv){
+    const r=mulberry32(hash(base+'#petmv'));
+    its.push({id:its.length,kind:'deer',r:11,w:1.3,val:0,x:-999,y:-999,x0:-999,y0:-999,gone:false,dir:r()<.5?1:-1,sl:r()<.5?1:-1,t0:8+r()*28,ym:230+r()*90,face:1,fl:1});
+  }
   return its;
 }
 function teamTotal(t){let n=(!spectating&&teamOf(mySide)===t)?score:0;for(const o of opps)if(teamOf(o.side)===t)n+=o.score;return n}
@@ -424,6 +447,7 @@ function rigK(){if(isTeam())return RIGK[Math.max(1,nPlayers/2)]||1;return mode==
 
 /* ---------- 界面切换 ---------- */
 function show(which){
+  if(which!=='vOver')$('winBox').hidden=true;onSend();renderOnline();
   $('veil').hidden=!which;
   for(const id of['vAuth','vJoin','vLobby','vShop','vOver'])$(id).hidden=id!==which;
 }
@@ -464,7 +488,7 @@ function syncHud(){
 }
 function toJoin(){
   leaveRoom();spectating=false;phase='join';mode='solo';score=0;opps=[];time=ROUND_TIME;
-  if(acct)nick=acct.u;$('nick').value=nick;$('code').value=code;$('acctName').textContent=acct?acct.u:'';show(acct?'vJoin':'vAuth');syncHud();
+  if(acct)nick=acct.u;$('nick').value=nick;$('code').value=code;$('acctName').textContent=acct?acct.u:'';showCoins();onStart();onKey='';renderOnline();show(acct?'vJoin':'vAuth');syncHud();
 }
 function toLobby(){
   spectating=false;phase='lobby';mode='solo';rdy=false;fin=false;score=0;opps=[];time=ROUND_TIME;
@@ -876,6 +900,7 @@ function renderLobby(){
   $('ready').classList.toggle('on',rdy);
 }
 function renderOver(){
+  winShow();
   if(isTeam()){
     const vt=viewTeam(),mine=teamTotal(vt),theirs=teamTotal(1-vt);
     const who=t=>(!spectating&&teamOf(mySide)===t?[L('{0}（你）',nick)+' '+score]:[]).concat(opps.filter(o=>teamOf(o.side)===t).map(o=>o.name+' '+o.score)).join('，');
@@ -905,6 +930,7 @@ function endRound(){
   hook.item=null;frozen=0;if(mode==='duo'&&mySide===0)go=null;
   if(level<levels){phase='shop';rdy=false;makeOffer();renderShop();show('vShop')}
   else{phase='over';fin=true;renderOver();show('vOver')}
+  bankLevel();
   syncHud();lastSave=0;send();
 }
 function useIce(){
@@ -956,6 +982,7 @@ function useSkill(){
 }
 /* 一件东西到手时怎么算钱：鉴宝镜、角色加成、技能、征税都在这里 */
 function cashIn(it,stolen,ally,px,netted){
+  if(it.kind==='deer'){petCaught(it,px);return}
   const C=chOf(myChar);let v=it.kind==='tnt'?100:it.val;
   if(v>0){
     if(active.gem&&GEMS[it.kind])v=Math.round(v*1.5);
@@ -1107,6 +1134,12 @@ function update(dt,now){
     if(it===hook.item||hook.ex&&hook.ex.some(e=>e.it===it))continue;
     const ho=holdMap.get(it.id);if(ho){place(it,pivotOf(ho.side),ho.D.a,ho.D.L,isUp(ho.side));continue}
     const nm=netMap.get(it.id);if(nm){const up=isUp(nm.o.side),tp=tipOf(pivotOf(nm.o.side),nm.o.D.a,nm.o.D.L+10,up);it.x=tp.x+nm.dx;it.y=tp.y+(up?-1:1)*nm.dy;continue}
+    if(it.kind==='deer'){
+      const tt=el-it.t0,X=-24+62*tt;
+      if(tt<0||X>W+24){it.x=-999;it.y=-999}
+      else{const cx=it.dir>0?X:W-X;let y=it.ym+it.sl*(cx-W/2)*.42;if(isTeam()&&viewRow()===1)y=H-y;it.x=cx;it.y=y;it.face=it.dir}
+      continue;
+    }
     if(MOVE[it.kind]){
       /* 位置只由"这一关过了多久"决定，所以每个人看到的都一样 */
       const u=(((it.x0-24+it.dir*(it.spd||26)*el)%(2*span))+2*span)%(2*span);
@@ -1219,10 +1252,18 @@ function gem(r,fill,line){
 function drawItem(it){
   ctx.save();ctx.translate(it.x,it.y);
   const r=it.r;
+  if(it.kind==='deer'&&!imgOk(PIM.deer)){
+    ctx.scale(it.face<0?-1:1,1);const E=(x,y,a,b)=>{ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,6.3);ctx.fill()};
+    ctx.strokeStyle='#e8cf9a';ctx.lineWidth=1.6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(8,-11);ctx.lineTo(6,-19);ctx.moveTo(7,-15);ctx.lineTo(3,-17);ctx.moveTo(11,-11);ctx.lineTo(14,-19);ctx.moveTo(12.5,-15);ctx.lineTo(16,-16);ctx.stroke();
+    ctx.fillStyle='#3a2412';E(0,1,12.2,8.2);E(9.5,-6,6.4,6.4);ctx.fillRect(-8,6,3,8);ctx.fillRect(5,6,3,8);
+    ctx.fillStyle='#9a6336';E(0,1,11,7);E(9.5,-6,5.2,5.2);ctx.fillStyle='#f3e3c2';E(-10,-1,2.6,2.6);E(2,4,6,3);
+    ctx.fillStyle='#e23b2e';E(14.5,-5,2.4,2.4);ctx.fillStyle='#0c181d';E(10.5,-7.5,1.1,1.1);
+    ctx.restore();return;
+  }
   {const sp=ISP[it.kind],si=sp&&PIM[sp[0]];
     if(imgOk(si)){
       const w=r*sp[1],hh=w*si.naturalHeight/si.naturalWidth;
-      if(MOVE[it.kind])ctx.scale(it.face<0?-1:1,1);else if(it.id%2&&(it.kind==='small'||it.kind==='mid'||it.kind==='big'||it.kind==='rock'))ctx.scale(-1,1);
+      if(MOVE[it.kind]||it.kind==='deer')ctx.scale(it.face<0?-1:1,1);else if(it.id%2&&(it.kind==='small'||it.kind==='mid'||it.kind==='big'||it.kind==='rock'))ctx.scale(-1,1);
       ctx.drawImage(si,-w/2,-hh/2,w,hh);ctx.restore();return;
     }}
   if(it.kind==='small'||it.kind==='mid'||it.kind==='big'){
@@ -1636,9 +1677,9 @@ function drawBubble(px,side,b,up){
 /* ---------- 图片素材 ---------- */
 const imgOk=im=>!!(im&&im.complete&&im.naturalWidth>0);
 const PIM={},BGI={};
-for(const k of['small','big','rock','gem','bag','tnt','bug','winch','claw','claw2','marmot','hog','ruby','chest','skull','crown','fossil','crystal']){const im=new Image();im.src='img/p_'+k+'.png';PIM[k]=im}
+for(const k of['small','big','rock','gem','bag','tnt','bug','winch','claw','claw2','marmot','hog','ruby','chest','skull','crown','fossil','crystal','deer']){const im=new Image();im.src='img/p_'+k+'.png';PIM[k]=im}
 for(const k of['mine','ice','lava']){const im=new Image();im.src='img/bg_'+k+'.jpg';BGI[k]=im}
-const ISP={small:['small',2.35],mid:['small',2.3],big:['big',2.3],rock:['rock',2.3],gem:['gem',2.9],bag:['bag',2.3],tnt:['tnt',1.9],bug:['bug',2.9],marmot:['marmot',3],hog:['hog',2.9],ruby:['ruby',2.8],chest:['chest',2.4],skull:['skull',2.3],crown:['crown',2.5],fossil:['fossil',2.2],crystal:['crystal',2.7]};
+const ISP={small:['small',2.35],mid:['small',2.3],big:['big',2.3],rock:['rock',2.3],gem:['gem',2.9],bag:['bag',2.3],tnt:['tnt',1.9],bug:['bug',2.9],marmot:['marmot',3],hog:['hog',2.9],ruby:['ruby',2.8],chest:['chest',2.4],skull:['skull',2.3],crown:['crown',2.5],fossil:['fossil',2.2],crystal:['crystal',2.7],deer:['deer',3]};
 const THEMES=['mine','ice','lava'];let bgTheme='';
 function themeNow(){return phase==='join'||phase==='lobby'?'mine':THEMES[(Math.max(1,level)-1)%3]}
 function themeKey(){const t=themeNow();return t+(imgOk(BGI[t])?1:0)}
@@ -1663,8 +1704,8 @@ function doAuth(kind){
     else{acct=was;$('authNote').textContent=L(AUTH_ERR[d.err]||'没成功，请再试一次。')}
   }).catch(()=>{authBusy=false;acct=was;$('authNote').textContent=L('连不上服务器，检查网络后再试。')});
 }
-function logout(){if(acct)api('/logout',{}).catch(()=>{});acct=null;try{localStorage.removeItem('duojin_acct')}catch(e){}toJoin()}
-function checkAcct(){if(!acct)return;api('/me').then(d=>{if(d.ok)checkAch(d.stats,true);if(d.status===401){acct=null;try{localStorage.removeItem('duojin_acct')}catch(e){}if(phase==='join')toJoin()}}).catch(()=>{})}
+function logout(){onStop();coins=null;if(acct)api('/logout',{}).catch(()=>{});acct=null;try{localStorage.removeItem('duojin_acct')}catch(e){}toJoin()}
+function checkAcct(){if(!acct)return;api('/me').then(d=>{if(d.ok){checkAch(d.stats,true);coins=d.stats.coins||0;showCoins()}if(d.status===401){acct=null;try{localStorage.removeItem('duojin_acct')}catch(e){}if(phase==='join')toJoin()}}).catch(()=>{})}
 /* 一局打完把自己的结果记到服务器：等别人也打完，最多等 5 秒 */
 function maybeReport(){
   if(phase!=='over'){overAt=0;return}
@@ -1714,7 +1755,7 @@ function showStats(){
     b.textContent='';
     if(!d.ok){b.appendChild(el('p',L('读取失败，请重新登录。')));return}
     const s=d.stats;
-    b.appendChild(el('p',L('{0}：{1} 场，赢 {2} 场，胜率 {3}，最高 {4} 分',d.user,s.games,s.wins,pct(s.wins,s.games),s.best)));
+    b.appendChild(el('p',L('{0}：{1} 场，赢 {2} 场，胜率 {3}，最高 {4} 分',d.user,s.games,s.wins,pct(s.wins,s.games),s.best)+' · '+L('金币 {0}',s.coins||0)));
     b.appendChild(el('h3',L('各角色')));
     b.appendChild(table([L('角色'),L('场'),L('赢'),L('胜率'),L('最高分')],Object.keys(CHARS).filter(k=>s.heroes[k]).map(k=>{const h=s.heroes[k];return[L(CHARS[k].name),h.games,h.wins,pct(h.wins,h.games),h.best]})));
     b.appendChild(el('h3',L('最近 10 局')));
@@ -1872,6 +1913,124 @@ function showAch(){
   }).catch(()=>{b.textContent='';b.appendChild(el('p',L('连不上服务器，检查网络后再试。')))});
 }
 $('bAch').addEventListener('click',showAch);
+
+/* ---------- 谁在线、邀请 ---------- */
+let pm=null,onl=new Map(),onTimer=null,invAt={},onKey='',coins=null,invOpen=false;
+const OT='duojin-kengdao/v1/_on/',IT='duojin-kengdao/v1/_inv/';
+function myStatus(){return phase==='lobby'?'lobby':phase==='join'||phase==='over'?'home':'play'}
+function onSend(bye){try{if(pm&&pm.connected&&acct)pm.publish(OT+myId,JSON.stringify(bye?{bye:true}:{n:acct.u,st:myStatus(),ts:Date.now()}))}catch(e){}}
+function onStart(){
+  if(pm||!acct||!window.mqtt)return;
+  let c;try{c=mqtt.connect(BROKER,{clientId:'on_'+myId+'_'+Math.random().toString(36).slice(2,6),keepalive:30,reconnectPeriod:4000,connectTimeout:9000,clean:true})}catch(e){return}
+  pm=c;
+  c.on('connect',()=>{c.subscribe(OT+'+',{qos:0},()=>onSend());c.subscribe(IT+myId,{qos:0},()=>{})});
+  c.on('message',(t,payload)=>{
+    t=String(t);let d;try{d=JSON.parse(payload.toString())}catch(e){return}
+    if(!d||typeof d!=='object')return;
+    if(t.indexOf(OT)===0){
+      const id=t.slice(OT.length);if(id===myId)return;
+      if(d.bye===true)onl.delete(id);else if(typeof d.n==='string'&&d.n)onl.set(id,{n:d.n.slice(0,12),st:d.st==='lobby'||d.st==='play'?d.st:'home',t:Date.now()});
+      renderOnline();
+    }else if(t===IT+myId&&typeof d.from==='string'&&typeof d.code==='string')gotInvite(d.from.slice(0,12),cleanCode(d.code));
+  });
+  onTimer=setInterval(()=>{onSend();const now=Date.now();for(const e of Array.from(onl))if(now-e[1].t>14000)onl.delete(e[0]);renderOnline()},5000);
+}
+function onStop(){onSend(true);try{if(pm)pm.end()}catch(e){}pm=null;clearInterval(onTimer);onTimer=null;onl.clear();renderOnline()}
+function renderOnline(){
+  const seen={},list=[];if(acct)seen[acct.u]=1;
+  for(const e of onl){const o=e[1];if(seen[o.n])continue;seen[o.n]=1;list.push({id:e[0],n:o.n,st:o.st})}
+  list.sort((a,b)=>a.n<b.n?-1:1);
+  const inRoom={};for(const p of peers)if(p.presence&&typeof p.presence.n==='string')inRoom[p.presence.n]=1;
+  const now=Date.now(),key=phase+'|'+lang+'|'+list.map(o=>o.id+o.n+o.st+(inRoom[o.n]?1:0)+(invAt[o.id]&&now-invAt[o.id]<8000?1:0)).join(',');
+  if(key===onKey)return;onKey=key;
+  $('onLine').textContent=!acct?'':list.length?L('在线：{0}',list.map(o=>o.n).join('、')):L('现在没有别的人在线');
+  const box=$('onBox');box.textContent='';
+  const out=list.filter(o=>!inRoom[o.n]);
+  box.appendChild(el('div',out.length?L('在线的人'):L('没有别的人在线，把房间号发给朋友吧'),'onh'));
+  for(const o of out){
+    const row=el('div',null,'onr'),b=el('button',null,'seg');b.type='button';
+    row.appendChild(el('span',o.n));row.appendChild(el('i',L(o.st==='play'?'对局中':o.st==='lobby'?'在别的房间':'空闲')));
+    const sent=invAt[o.id]&&now-invAt[o.id]<8000;b.textContent=L(sent?'已邀请':'邀请');b.disabled=!!sent||o.st==='play';
+    b.addEventListener('click',()=>{try{if(pm&&pm.connected&&code)pm.publish(IT+o.id,JSON.stringify({from:acct.u,code:code,ts:Date.now()}))}catch(e){}invAt[o.id]=Date.now();renderOnline()});
+    row.appendChild(b);box.appendChild(row);
+  }
+}
+function gotInvite(from,c){
+  if(!c||invOpen||!acct||(phase!=='join'&&phase!=='lobby'&&phase!=='over')||(phase==='lobby'&&c===code))return;
+  invOpen=true;sfx('go');
+  const b=openInfo(L('邀请')),row=el('div',null,'row'),yes=el('button',L('接受'),'btn'),no=el('button',L('忽略'),'btn ghost');
+  b.appendChild(el('p',L('{0} 邀请你进房间「{1}」。',from,c)));yes.type=no.type='button';
+  yes.addEventListener('click',()=>{closeInfo();if(phase!=='join'&&phase!=='lobby'&&phase!=='over')return;leaveRoom();nick=acct.u;code=c;$('code').value=c;saveLocal();toLobby()});
+  no.addEventListener('click',closeInfo);row.appendChild(yes);row.appendChild(no);b.appendChild(row);
+}
+
+/* ---------- 金币库、宠物 ---------- */
+const PET_RATE=5;   /* 每 1000 局里有几局会出现宠物，服务器上也有同一个数 */
+function showCoins(){$('acctCoins').textContent=coins==null?'':' · '+L('金币 {0}',coins)}
+function bankLevel(){
+  if(mode!=='duo'||!acct||spectating)return;
+  api('/level',{mid:code+'#'+matchId,lv:level,earn:Math.max(0,Math.min(300000,Math.round(earned)))}).then(d=>{if(d&&d.ok){coins=d.coins;showCoins();if(d.added>0)toast(L('金币库 +{0}',d.added))}}).catch(()=>{});
+}
+function petCaught(it,px){
+  it.gone=true;got.push(it.id);floats.push({x:px,y:PY+34,txt:L('抓到圣诞麋鹿！'),t:0,big:true});sfx('achieve');
+  if(acct&&mode==='duo')api('/pet',{mid:code+'#'+matchId,k:'deer'}).then(d=>{if(d&&d.ok)toast(L('圣诞麋鹿进了你的宠物仓库'))}).catch(()=>{});
+}
+function showPets(){
+  const b=openInfo(L('宠物仓库'));
+  if(!acct){b.appendChild(el('p',L('登录后才有宠物仓库。')));return}
+  b.appendChild(el('p',L('正在读取…')));
+  api('/me').then(d=>{
+    if($('info').hidden||$('infoTitle').textContent!==L('宠物仓库'))return;
+    b.textContent='';if(!d.ok){b.appendChild(el('p',L('读取失败，请重新登录。')));return}
+    coins=d.stats.coins||0;showCoins();
+    b.appendChild(el('p',L('金币库：{0}。每关打完，这一关收入的 1% 会存进来。',coins)));
+    const n=(d.stats.pets||{}).deer||0,row=el('div',null,'it'),im=document.createElement('img'),dv=el('div');
+    im.alt='';im.src='img/p_deer.png';im.addEventListener('error',()=>{im.style.visibility='hidden'});row.appendChild(im);
+    dv.appendChild(el('b',L('圣诞麋鹿')));dv.appendChild(el('span',L(n?'圣诞限定宠物':'还没抓到。它偶尔会从矿里斜着跑过去，只跑一趟，钩住就归你。')));row.appendChild(dv);row.appendChild(el('i','× '+n));b.appendChild(row);
+  }).catch(()=>{b.textContent='';b.appendChild(el('p',L('连不上服务器，检查网络后再试。')))});
+}
+$('bPets').addEventListener('click',showPets);
+
+/* ---------- 胜利画面 ---------- */
+let winOn=false;const WSP=[];for(let i=0;i<34;i++)WSP.push([Math.random(),Math.random(),1+Math.random()*2.2,Math.random()*6.3,Math.random()]);
+function winShow(){
+  const box=$('winBox');if(mode!=='duo'){box.hidden=true;return}
+  let names=[],ch=null,tag=L('胜利');
+  if(isTeam()){
+    const a=teamTotal(0),b=teamTotal(1);if(a===b){box.hidden=true;return}
+    const wt=a>b?0:1;tag=L('{0} 赢了',L(wt?'蓝队':'红队'));
+    if(!spectating&&teamOf(mySide)===wt){names.push(nick);ch=myChar}
+    for(const o of opps)if(teamOf(o.side)===wt){names.push(o.name);ch=ch||o.ch}
+  }else{
+    const all=(spectating?[]:[{n:nick,s:score,c:myChar}]).concat(opps.map(o=>({n:o.name,s:o.score,c:o.ch})));
+    if(!all.length){box.hidden=true;return}
+    const top=Math.max.apply(null,all.map(x=>x.s));for(const x of all)if(x.s===top){names.push(x.n);ch=ch||x.c}
+  }
+  $('winName').textContent=names.join(' & ');$('winTag').textContent=tag;
+  const src='img/'+(CHARS[ch]?ch:'pharaoh')+'_big.png';if($('winPic').getAttribute('src')!==src)$('winPic').src=src;
+  box.hidden=false;if(!winOn){winOn=true;requestAnimationFrame(winLoop)}
+}
+function winLoop(now){
+  const box=$('winBox'),c=$('winFx');
+  if(box.hidden||phase!=='over'){winOn=false;return}
+  const g=c.getContext('2d'),w=c.width,h=c.height,t=now/1000,cx=w/2,cy=h*.5;
+  g.clearRect(0,0,w,h);
+  const rg=g.createRadialGradient(cx,cy,10,cx,cy,w*.55);rg.addColorStop(0,'rgba(255,224,120,.75)');rg.addColorStop(.45,'rgba(242,182,50,.28)');rg.addColorStop(1,'rgba(242,182,50,0)');
+  g.fillStyle=rg;g.fillRect(0,0,w,h);
+  g.save();g.translate(cx,cy);g.rotate(t*.35);
+  for(let i=0;i<16;i++){g.rotate(Math.PI/8);g.fillStyle=i%2?'rgba(255,236,160,.20)':'rgba(255,200,60,.10)';g.beginPath();g.moveTo(0,0);g.lineTo(w,-w*.105);g.lineTo(w,w*.105);g.closePath();g.fill()}
+  g.restore();
+  for(const s of WSP){
+    const k=Math.abs(Math.sin(t*s[2]+s[3])),x=s[0]*w,y=s[1]*h,r=(4+s[4]*12)*k;
+    g.fillStyle=s[4]>.5?'rgba(255,255,255,'+(.9*k)+')':'rgba(255,226,130,'+(.9*k)+')';
+    g.beginPath();g.moveTo(x,y-r);g.quadraticCurveTo(x,y,x+r,y);g.quadraticCurveTo(x,y,x,y+r);g.quadraticCurveTo(x,y,x-r,y);g.quadraticCurveTo(x,y,x,y-r);g.fill();
+  }
+  for(let i=0;i<26;i++){
+    const s=WSP[i],y=((t*(50+s[4]*90)+s[1]*h*2)%(h+20))-10,x=s[0]*w+Math.sin(t*2+s[3])*14;
+    g.save();g.translate(x,y);g.rotate(t*3*s[2]+s[3]);g.fillStyle=i%3?'#f2b632':'#fff3c4';g.fillRect(-4,-2,8,4);g.restore();
+  }
+  requestAnimationFrame(winLoop);
+}
 
 /* ---------- 新手教程 ---------- */
 const TUT=[
