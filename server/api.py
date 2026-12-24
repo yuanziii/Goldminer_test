@@ -32,6 +32,43 @@ CAPS = {'steal': 10 ** 6, 'earn': 10 ** 7, 'bug': 200, 'skull': 200, 'boom': 100
 CHARS = {'strong', 'princess', 'pharaoh', 'thief', 'blaster', 'fisher', 'gambler'}
 NAME_RE = re.compile(r'^[0-9A-Za-z_\u4e00-\u9fff]{2,12}$')
 lock = threading.Lock()
+# 安全线：同时联机的人数上限。想临时改，把数字写进 CAP_FILE 就行，不用重启。
+CAP_DEFAULT = int(os.environ.get('GOLD_CAP', '120'))
+CAP_FILE = os.path.join(os.path.dirname(DB), 'cap')
+gate_in = {}     # uid -> 最近一次心跳
+gate_q = {}      # uid -> 最近一次心跳（dict 保持先来后到）
+
+
+def cap_now():
+    try:
+        with open(CAP_FILE) as f:
+            return max(1, min(5000, int(f.read().strip())))
+    except Exception:
+        return CAP_DEFAULT
+
+
+def gate(uid, leave):
+    now = time.time()
+    with lock:
+        for k in [k for k, t in gate_in.items() if now - t > 45]:
+            del gate_in[k]
+        for k in [k for k, t in gate_q.items() if now - t > 15]:
+            del gate_q[k]
+        cap = cap_now()
+        if leave:
+            gate_in.pop(uid, None)
+            gate_q.pop(uid, None)
+        elif uid in gate_in:
+            gate_in[uid] = now
+        else:
+            gate_q[uid] = now
+        while gate_q and len(gate_in) < cap:
+            k = next(iter(gate_q))
+            del gate_q[k]
+            gate_in[k] = now
+        inside = uid in gate_in
+        pos = 0 if inside or leave else list(gate_q).index(uid) + 1
+        return {'ok': True, 'in': inside, 'pos': pos, 'wait': len(gate_q), 'on': len(gate_in), 'cap': cap}
 fails = {}  # ip -> [timestamps]
 
 
@@ -155,7 +192,8 @@ class H(BaseHTTPRequestHandler):
                         WHERE (? IS NULL OR r.ch=?) GROUP BY r.uid ORDER BY w DESC, (w*1.0/g) DESC, best DESC LIMIT 30''', (ch, ch)).fetchall()
                     return self.out(200, {'ok': True, 'top': [{'name': r['name'], 'games': r['g'], 'wins': r['w'] or 0, 'best': r['best'] or 0} for r in rows]})
                 if p == '/api/health':
-                    return self.out(200, {'ok': True})
+                    with lock:
+                        return self.out(200, {'ok': True, 'on': len(gate_in), 'wait': len(gate_q), 'cap': cap_now()})
         except Exception:
             return self.out(500, {'ok': False, 'err': 'server'})
         self.out(404, {'ok': False, 'err': 'notfound'})
@@ -199,6 +237,12 @@ class H(BaseHTTPRequestHandler):
                 with db() as c:
                     c.execute('DELETE FROM sessions WHERE th=?', (hashlib.sha256(a[7:].encode()).hexdigest(),))
                 return self.out(200, {'ok': True})
+            if p == '/api/gate':
+                with db() as c:
+                    u = self.user(c)
+                if not u:
+                    return self.out(401, {'ok': False, 'err': 'auth'})
+                return self.out(200, gate(u['id'], d.get('leave') is True))
             if p == '/api/buy':
                 with db() as c:
                     u = self.user(c)
