@@ -29,7 +29,7 @@ def jhash(s):
 
 
 CAPS = {'steal': 10 ** 6, 'earn': 10 ** 7, 'bug': 200, 'skull': 200, 'boom': 1000, 'ice': 60, 'net5': 60}
-CHARS = {'strong', 'princess', 'pharaoh', 'thief', 'blaster', 'fisher', 'gambler'}
+CHARS = {'santa', 'strong', 'princess', 'pharaoh', 'thief', 'blaster', 'fisher', 'gambler'}
 NAME_RE = re.compile(r'^[0-9A-Za-z_\u4e00-\u9fff]{2,12}$')
 lock = threading.Lock()
 # 安全线：同时联机的人数上限。想临时改，把数字写进 CAP_FILE 就行，不用重启。
@@ -287,8 +287,15 @@ class H(BaseHTTPRequestHandler):
                     if k != 'deer' or not (isinstance(lv, int) and not isinstance(lv, bool) and 1 <= lv <= 9):
                         return self.out(400, {'ok': False, 'err': 'bad'})
                     key = mid + '#' + str(lv)   # 按关算：这一关该不该出麋鹿，服务器自己再算一遍
-                    if jhash(key + '#pet') % 1000 >= PET_RATE:
-                        return self.out(400, {'ok': False, 'err': 'bad'})
+                    iid = d.get('iid')
+                    if iid is None:
+                        if jhash(key + '#pet') % 1000 >= PET_RATE:
+                            return self.out(400, {'ok': False, 'err': 'bad'})
+                    else:
+                        # 圣诞老人从袜子、礼盒里开出来的：5%，同样由对局号、关卡、物件编号决定
+                        if not (isinstance(iid, int) and not isinstance(iid, bool) and 0 <= iid <= 300) or jhash(key + '#santa' + str(iid)) % 100 >= 5:
+                            return self.out(400, {'ok': False, 'err': 'bad'})
+                        key = key + '#' + str(iid)
                     cur = c.execute('INSERT OR IGNORE INTO pet_log(mid, uid, k, ts) VALUES(?,?,?,?)', (key[:48], u['id'], k, now))
                     if cur.rowcount == 1:
                         c.execute('INSERT INTO pets(uid, k, n) VALUES(?,?,1) ON CONFLICT(uid, k) DO UPDATE SET n=n+1', (u['id'], k))
