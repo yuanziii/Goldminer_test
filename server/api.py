@@ -7,7 +7,7 @@ DB = os.environ.get('GOLD_DB', '/var/lib/goldapi/game.db')
 PORT = int(os.environ.get('GOLD_PORT', '8787'))
 ORIGINS = {'https://yuanbaogaming.com', 'https://www.yuanbaogaming.com', 'https://47-238-70-73.sslip.io', 'https://yuanziii.github.io'}
 PRICES = {'marmot': 300, 'hog': 200}  # 金币价格，要和网页里的 PET_PRICE 一致
-PET_RATE = 5  # 每 1000 局里有几局会出现宠物，要和网页里的 PET_RATE 一致
+PET_RATE = 50  # 每 1000 关里有几关会出现宠物，要和网页里的 PET_RATE 一致
 M32 = 0xffffffff
 
 
@@ -283,10 +283,13 @@ class H(BaseHTTPRequestHandler):
                             add = 0
                         row = c.execute("SELECT v FROM totals WHERE uid=? AND k='coins'", (u['id'],)).fetchone()
                         return self.out(200, {'ok': True, 'added': add, 'coins': row['v'] if row else 0})
-                    k = d.get('k')
-                    if k != 'deer' or jhash(mid + '#pet') % 1000 >= PET_RATE:
+                    k, lv = d.get('k'), d.get('lv')
+                    if k != 'deer' or not (isinstance(lv, int) and not isinstance(lv, bool) and 1 <= lv <= 9):
                         return self.out(400, {'ok': False, 'err': 'bad'})
-                    cur = c.execute('INSERT OR IGNORE INTO pet_log(mid, uid, k, ts) VALUES(?,?,?,?)', (mid, u['id'], k, now))
+                    key = mid + '#' + str(lv)   # 按关算：这一关该不该出麋鹿，服务器自己再算一遍
+                    if jhash(key + '#pet') % 1000 >= PET_RATE:
+                        return self.out(400, {'ok': False, 'err': 'bad'})
+                    cur = c.execute('INSERT OR IGNORE INTO pet_log(mid, uid, k, ts) VALUES(?,?,?,?)', (key[:48], u['id'], k, now))
                     if cur.rowcount == 1:
                         c.execute('INSERT INTO pets(uid, k, n) VALUES(?,?,1) ON CONFLICT(uid, k) DO UPDATE SET n=n+1', (u['id'], k))
                     return self.out(200, {'ok': True, 'pets': {r['k']: r['n'] for r in c.execute('SELECT k, n FROM pets WHERE uid=?', (u['id'],))}})
