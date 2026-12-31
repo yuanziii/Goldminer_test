@@ -6,7 +6,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 DB = os.environ.get('GOLD_DB', '/var/lib/goldapi/game.db')
 PORT = int(os.environ.get('GOLD_PORT', '8787'))
 ORIGINS = {'https://yuanbaogaming.com', 'https://www.yuanbaogaming.com', 'https://47-238-70-73.sslip.io', 'https://yuanziii.github.io'}
-PRICES = {'marmot': 300, 'hog': 200}  # 金币价格，要和网页里的 PET_PRICE 一致
+PRICES = {'marmot': 300, 'hog': 200,
+          'h_gold': 150, 'h_wood': 150, 'h_water': 150, 'h_fire': 150, 'h_earth': 150,
+          'h_strong': 250, 'h_princess': 250, 'h_pharaoh': 250, 'h_thief': 250, 'h_blaster': 250, 'h_fisher': 250, 'h_gambler': 250, 'h_santa': 250}  # 金币价格，要和网页里的 PET_PRICE 一致
 PET_RATE = 50  # 每 1000 关里有几关会出现宠物，要和网页里的 PET_RATE 一致
 M32 = 0xffffffff
 
