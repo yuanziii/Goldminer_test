@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 DB = os.environ.get('GOLD_DB', '/var/lib/goldapi/game.db')
 PORT = int(os.environ.get('GOLD_PORT', '8787'))
 ORIGINS = {'https://yuanbaogaming.com', 'https://www.yuanbaogaming.com', 'https://47-238-70-73.sslip.io', 'https://yuanziii.github.io'}
+REWARDS = {'spider', 'h_croc'}
 PRICES = {'marmot': 300, 'hog': 200,
           'h_gold': 150, 'h_wood': 150, 'h_water': 150, 'h_fire': 150, 'h_earth': 150,
           'h_strong': 250, 'h_princess': 250, 'h_pharaoh': 250, 'h_thief': 250, 'h_blaster': 250, 'h_fisher': 250, 'h_gambler': 250, 'h_santa': 250}  # 金币价格，要和网页里的 PET_PRICE 一致
@@ -264,6 +265,17 @@ class H(BaseHTTPRequestHandler):
                     c.execute('INSERT INTO pets(uid, k, n) VALUES(?,?,1)', (u['id'], k))
                     c.execute('INSERT INTO purchases(uid, k, price, ts) VALUES(?,?,?,?)', (u['id'], k, PRICES[k], int(time.time())))
                     return self.out(200, {'ok': True, 'coins': have - PRICES[k], 'pets': {r['k']: r['n'] for r in c.execute('SELECT k, n FROM pets WHERE uid=?', (u['id'],))}})
+            if p == '/api/reward':
+                # 闯关通关奖励：客户端自己报的，只发清单里的东西，每样一份
+                with db() as c:
+                    u = self.user(c)
+                    if not u:
+                        return self.out(401, {'ok': False, 'err': 'auth'})
+                    k = d.get('k')
+                    if not isinstance(k, str) or k not in REWARDS:
+                        return self.out(400, {'ok': False, 'err': 'bad'})
+                    c.execute('INSERT INTO pets(uid, k, n) VALUES(?,?,1) ON CONFLICT(uid, k) DO NOTHING', (u['id'], k))
+                    return self.out(200, {'ok': True, 'pets': {r['k']: r['n'] for r in c.execute('SELECT k, n FROM pets WHERE uid=?', (u['id'],))}})
             if p in ('/api/level', '/api/pet'):
                 with db() as c:
                     u = self.user(c)
